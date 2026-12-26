@@ -1,29 +1,15 @@
-name: Deploy Guamal Frontend (Villa MCJ)
+name: Deploy Guamal Frontend (Info)
 
+# Auto-deploy on push to main runs directly on the homeserver via systemd:
+#   homeserver-git-sync.timer -> /opt/homeserver/scripts/git-sync.sh -> deploy.sh villamcj-front
+# Self-hosted .NET runner was disabled after libcoreclr crashes on this host.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
-  deploy:
-    name: Despliegue en Homeserver
-    runs-on: self-hosted
+  info:
+    runs-on: ubuntu-latest
     steps:
-      - name: Actualizar código y reiniciar contenedor
-        run: |
-          echo "=============================================="
-          echo "🚀 Desplegando Villa MCJ Frontend..."
-          echo "=============================================="
-          cd /home/jm/production/villa-mcj
-          
-          # Actualizar repositorio en frontend
-          echo "📥 Descargando últimos cambios de main..."
-          git -C frontend pull origin main
-          
-          # Reconstruir contenedor Docker sin afectar otros servicios
-          echo "🐳 Reconstruyendo villa_mcj_frontend_prod..."
-          docker compose up -d --build --no-deps villa-mcj-frontend
-          
-          echo "✅ Despliegue completado con éxito!"
+      - run: echo "Auto-deploy runs on homeserver via homeserver-git-sync.timer (every 60s)."

@@ -137,9 +137,7 @@ export const MOCK_PROPERTIES: Property[] = [
 ];
 
 export const API_URL = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-  ? (window.location.hostname.includes('villa-mcj')
-      ? 'https://api-villa-mcj.markivo.site/api'
-      : 'https://api.villa.mcj.markivo.site/api')
+  ? (import.meta.env.PUBLIC_API_URL || 'https://api-villamcj.markivo.site/api')
   : 'http://localhost:3000/api';
 
 function normalizeProperty(p: any): Property {
