@@ -7,7 +7,7 @@ import sitemap from '@astrojs/sitemap';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://villamcj.com',
+  site: 'https://villamcj.markivo.site',
   integrations: [react(), sitemap()],
 
   vite: {
