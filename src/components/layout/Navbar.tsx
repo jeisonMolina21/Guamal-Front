@@ -52,11 +52,12 @@ export function Navbar({
   }, []);
 
   useEffect(() => {
-    if (!menuOpen && !userMenuOpen) return;
+    if (!menuOpen && !userMenuOpen && !stepUpRole) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
         setUserMenuOpen(false);
+        if (!stepUpBusy) setStepUpRole(null);
       }
     };
     const onClickOutside = (e: MouseEvent) => {
@@ -70,7 +71,7 @@ export function Navbar({
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onClickOutside);
     };
-  }, [menuOpen, userMenuOpen]);
+  }, [menuOpen, userMenuOpen, stepUpRole, stepUpBusy]);
 
   const handleSwitchRole = async (targetRole: UserRole, password?: string) => {
     if (!user || targetRole === user.role) return;
@@ -201,7 +202,7 @@ export function Navbar({
                           Cambiar rol
                         </p>
                         <div className="flex flex-wrap gap-1 px-2">
-                          {user.availableRoles!.map((r) => (
+                          {(user.availableRoles || []).map((r) => (
                             <button
                               key={r}
                               type="button"
