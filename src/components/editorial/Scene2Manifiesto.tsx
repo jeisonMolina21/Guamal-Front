@@ -8,7 +8,7 @@ const WORDS = [
 ];
 
 const HIGHLIGHTS = [
-  { title: 'Seis cabañas independientes', detail: 'Para parejas, familias o toda la villa en privado.' },
+  { title: 'Cabañas independientes', detail: 'Para parejas, familias o toda la villa en privado.' },
   { title: 'Piscina y jardines cítricos', detail: 'Rodeada de piedra natural, hamacas y solárium.' },
   { title: 'Diez minutos al río Humadea', detail: 'Acceso pavimentado directo desde Villavicencio.' },
 ];

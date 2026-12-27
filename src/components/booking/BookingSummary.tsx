@@ -6,8 +6,13 @@ import { calcNights } from '../../utils/bookingEngine';
 
 export const BookingSummary: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const state = useStore(reservationStore);
+  const [hydrated, setHydrated] = useState(false);
   const [properties, setProperties] = useState<Property[]>([]);
   const [depositPercent, setDepositPercent] = useState<number>(50);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const selectedIds = parseSelectedIds(state.selectedPropertyIds, state.selectedPropertyId);
 
@@ -43,7 +48,7 @@ export const BookingSummary: React.FC<{ compact?: boolean }> = ({ compact = fals
     };
   }, [state.selectedPropertyIds, state.selectedPropertyId]);
 
-  if (!state.checkInDate || !state.checkOutDate) return null;
+  if (!hydrated || !state.checkInDate || !state.checkOutDate) return null;
 
   const nights = calcNights(state.checkInDate, state.checkOutDate);
   if (nights < 1) {

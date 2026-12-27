@@ -7,7 +7,7 @@ import {
 import { useStore } from '@nanostores/react';
 import { isBookingModalOpen, isMobileMenuOpen, isHomeChromeVisible } from '../../store/uiStore';
 import { reservationStore } from '../../store/reservationStore';
-import { api, MOCK_PROPERTIES } from '../../services/api';
+import { api, MOCK_PROPERTIES, type Property } from '../../services/api';
 import { publicSettings } from '../../store/settingsStore';
 import { buildWhatsAppUrl } from '../../utils/formatters';
 
@@ -29,10 +29,24 @@ export const ConciergeWidget: React.FC = () => {
   const chromeVisible = useStore(isHomeChromeVisible);
   const [hydrated, setHydrated] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [liveProperties, setLiveProperties] = useState<Property[]>([]);
 
   useEffect(() => {
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen || liveProperties.length > 0) return;
+    let alive = true;
+    api.getProperties().then((list) => {
+      if (alive && list.length > 0) {
+        setLiveProperties(list.filter((p) => p.isActive !== false));
+      }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [isOpen, liveProperties.length]);
+
+  const activeCabins = liveProperties.length > 0 ? liveProperties : MOCK_PROPERTIES.slice(0, 3);
   const [showIdleTooltip, setShowIdleTooltip] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -114,33 +128,17 @@ export const ConciergeWidget: React.FC = () => {
     ]);
 
     addBotMessage(
-      'Contamos con 6 cabañas independientes y piscina privada. ¿Para cuántos huéspedes deseas tu estadía?',
+      `Contamos con ${activeCabins.length} ${activeCabins.length === 1 ? 'cabaña independiente' : 'cabañas independientes'} y piscina privada. ¿Para cuántos huéspedes deseas tu estadía?`,
       'options',
       [
-        {
-          label: '2 personas (Suite Yarumo)',
-          action: () => handleSelectGuests(2, MOCK_PROPERTIES[4].id)
-        },
-        {
-          label: '4 personas (Casa Ceiba)',
-          action: () => handleSelectGuests(4, MOCK_PROPERTIES[0].id)
-        },
-        {
-          label: '5 personas (Casa Samán)',
-          action: () => handleSelectGuests(5, MOCK_PROPERTIES[1].id)
-        },
-        {
-          label: '6 personas (Casa Moriche)',
-          action: () => handleSelectGuests(6, MOCK_PROPERTIES[2].id)
-        },
-        {
-          label: '8 personas (Refugio Palma Real)',
-          action: () => handleSelectGuests(8, MOCK_PROPERTIES[5].id)
-        },
+        ...activeCabins.map((cabin) => ({
+          label: `${cabin.capacity} personas (${cabin.name})`,
+          action: () => handleSelectGuests(cabin.capacity, cabin.id),
+        })),
         {
           label: 'Grupo grande (10+ personas)',
-          action: () => handleSelectGuests(12)
-        }
+          action: () => handleSelectGuests(12),
+        },
       ]
     );
   };
@@ -260,8 +258,11 @@ export const ConciergeWidget: React.FC = () => {
       if (lower.includes('disponib') || lower.includes('fecha') || lower.includes('reserva') || lower.includes('reservar')) {
         handleSelectCheckAvailability();
       } else if (lower.includes('precio') || lower.includes('tarifa') || lower.includes('costo') || lower.includes('cuanto vale')) {
+        const summary = activeCabins
+          .map((c) => `$${Number(c.pricePerNight || c.basePrice || 0).toLocaleString('es-CO')} COP/noche (${c.name} para ${c.capacity} personas)`)
+          .join(', ');
         addBotMessage(
-          'Las tarifas van desde $180.000 COP/noche (Casa Ceiba para 4 personas), $200.000 COP/noche (Casa Samán para 5) y $250.000 COP/noche (Casa Moriche con BBQ). ¿Deseas cotizar para tu fecha?',
+          `Nuestras tarifas por noche son: ${summary}. ¿Deseas cotizar para tu fecha?`,
           'options',
           [
             { label: '📅 Ver Fechas Libres', action: handleOpenBookingModal },
@@ -419,29 +420,19 @@ export const ConciergeWidget: React.FC = () => {
                     {/* Cabins Quick Cards */}
                     {msg.type === 'cabins' && (
                       <div className="mt-3 space-y-2">
-                        <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                          <div className="flex justify-between items-baseline mb-1">
-                            <span className="font-serif font-bold text-[#F4F0E8]">Casa Ceiba</span>
-                            <span className="text-[11px] text-white/80">$180.000/noche</span>
+                        {activeCabins.map((cabin) => (
+                          <div key={cabin.id} className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div className="flex justify-between items-baseline mb-1">
+                              <span className="font-serif font-bold text-[#F4F0E8]">{cabin.name}</span>
+                              <span className="text-[11px] text-white/80">
+                                ${Number(cabin.pricePerNight || cabin.basePrice || 0).toLocaleString('es-CO')}/noche
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-white/70">
+                              Hasta {cabin.capacity} personas{cabin.description ? ` • ${cabin.description.slice(0, 72)}${cabin.description.length > 72 ? '…' : ''}` : ''}
+                            </p>
                           </div>
-                          <p className="text-[11px] text-white/70">Hasta 4 personas • Terraza privada con hamacas frente a la piscina.</p>
-                        </div>
-
-                        <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                          <div className="flex justify-between items-baseline mb-1">
-                            <span className="font-serif font-bold text-[#F4F0E8]">Casa Samán</span>
-                            <span className="text-[11px] text-white/80">$200.000/noche</span>
-                          </div>
-                          <p className="text-[11px] text-white/70">Hasta 5 personas • Espacio amplio, vista natural y hamaca doble.</p>
-                        </div>
-
-                        <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                          <div className="flex justify-between items-baseline mb-1">
-                            <span className="font-serif font-bold text-[#F4F0E8]">Casa Moriche</span>
-                            <span className="text-[11px] text-white/80">$250.000/noche</span>
-                          </div>
-                          <p className="text-[11px] text-white/70">Hasta 6 personas • Kiosco BBQ privado y 3 alcobas.</p>
-                        </div>
+                        ))}
 
                         <motion.button
                           whileHover={{ scale: 1.02 }}

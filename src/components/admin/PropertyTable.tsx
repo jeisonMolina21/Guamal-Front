@@ -499,7 +499,7 @@ export const PropertyTable: React.FC = () => {
             <div className="modal-header">
               <div>
                 <h3 className="modal-title">Añadir Nueva Cabaña</h3>
-                <p className="modal-subtitle">Registra una nueva propiedad en Guamal Mini Barrio.</p>
+                <p className="modal-subtitle">Registra una nueva propiedad en Villa MCJ.</p>
               </div>
               <button onClick={() => setIsNewModalOpen(false)} className="modal-close-btn">
                 <X size={16} />
