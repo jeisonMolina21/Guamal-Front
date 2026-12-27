@@ -18,6 +18,11 @@ export const CheckoutForm: React.FC<{
     e.preventDefault();
     setError('');
 
+    if (!state.checkInDate || !state.checkOutDate) {
+      setError('Selecciona primero tus fechas de llegada y salida para continuar.');
+      return;
+    }
+
     if (!acceptedTerms) {
       setError('Debes aceptar la Política de Privacidad y los Términos de cancelación para continuar.');
       return;
@@ -51,7 +56,7 @@ export const CheckoutForm: React.FC<{
           onSuccess(bookingRef, res.reservation);
         } else {
           clearBookingSelection();
-          window.location.href = `/reservar/confirmacion?code=${encodeURIComponent(bookingRef)}`;
+          window.location.href = `/reservar/mi-reserva?code=${encodeURIComponent(bookingRef)}`;
         }
       } else {
         setError(res.error || 'Hubo un error al procesar tu solicitud. Intenta de nuevo.');
@@ -151,7 +156,7 @@ export const CheckoutForm: React.FC<{
             value={packageSlug}
             onChange={(e) => setPackageSlug(e.target.value)}
             className="w-full bg-white/[0.04] border border-white/12 rounded-2xl px-4 py-2.5 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/30 focus:border-[#D49A3A] focus:outline-none transition-colors"
-            placeholder="Ej. plan-parejas"
+            placeholder="Ej. plan-3x2-semana"
           />
         </div>
 

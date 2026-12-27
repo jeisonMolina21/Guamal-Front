@@ -7,7 +7,7 @@ import {
 import { api, type StaffUser } from '../../services/api';
 import { currentUser, type UserRole } from '../../store/authStore';
 import { useStore } from '@nanostores/react';
-import { ROLE_META, ROLE_OPTIONS, isAdminRole } from '../../utils/constants';
+import { ROLE_META, ROLE_OPTIONS } from '../../utils/constants';
 import './UserTable.css';
 
 function getUserRoles(user: StaffUser): UserRole[] {
@@ -20,8 +20,6 @@ function getUserRoles(user: StaffUser): UserRole[] {
 export function UserTable() {
   const loggedInUser = useStore(currentUser);
   const isSuperadmin = loggedInUser?.role === 'SUPERADMIN';
-  const _canManage = isAdminRole(loggedInUser?.role);
-  void _canManage;
 
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -232,6 +230,9 @@ export function UserTable() {
   const handleToggleStatus = async (user: StaffUser) => {
     if (user.id === loggedInUser?.id) {
       showNotification('No puedes desactivar tu propia cuenta', 'error');
+      return;
+    }
+    if (user.isActive && !confirm(`¿Desactivar el acceso de "${user.name}"?`)) {
       return;
     }
     const newStatus = !user.isActive;

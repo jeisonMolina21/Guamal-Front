@@ -45,6 +45,7 @@ export const PaymentsTable: React.FC = () => {
   };
 
   const handleStatusChange = async (paymentId: string, newStatus: string) => {
+    if (newStatus === 'RECHAZADO' && !confirm('¿Marcar este pago como RECHAZADO?')) return;
     const success = await api.updatePaymentStatus(paymentId, newStatus);
     if (success) {
       await loadData();
@@ -251,8 +252,9 @@ export const PaymentsTable: React.FC = () => {
                       <div className="inline-flex items-center gap-2">
                         <select
                           value={payment.status || 'PENDIENTE'}
+                          disabled={payment.status === 'REEMBOLSADO'}
                           onChange={(e) => handleStatusChange(payment.id, e.target.value)}
-                          className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none cursor-pointer ${
+                          className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                             isApproved
                               ? 'bg-green-50 text-green-800 border-green-200'
                               : payment.status === 'RECHAZADO'
@@ -265,7 +267,9 @@ export const PaymentsTable: React.FC = () => {
                           <option value="APROBADO">APROBADO</option>
                           <option value="PENDIENTE">PENDIENTE</option>
                           <option value="RECHAZADO">RECHAZADO</option>
-                          <option value="REEMBOLSADO">REEMBOLSADO</option>
+                          {payment.status === 'REEMBOLSADO' && (
+                            <option value="REEMBOLSADO">REEMBOLSADO</option>
+                          )}
                         </select>
                         {isApproved && (
                           <button
@@ -296,11 +300,11 @@ export const PaymentsTable: React.FC = () => {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowModal(false)}>
+          <div className="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
               <h3 className="font-serif font-bold text-xl text-gray-900">Registrar pago</h3>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-700 cursor-pointer">
+              <button type="button" aria-label="Cerrar" onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-700 cursor-pointer">
                 <X size={20} />
               </button>
             </div>
@@ -313,20 +317,25 @@ export const PaymentsTable: React.FC = () => {
                   value={form.reservationId}
                   onChange={(e) => {
                     const selected = reservations.find((r) => r.id === e.target.value);
+                    const bal = selected ? Number(selected.balanceDue ?? selected.totalPrice) : 0;
+                    const dep = selected ? Number(selected.depositRequired || bal) : 0;
+                    const suggested = bal > 0 ? Math.min(dep || bal, bal) : '';
                     setForm({
                       ...form,
                       reservationId: e.target.value,
-                      amount: selected ? String(selected.depositRequired || selected.balanceDue || selected.totalPrice) : form.amount,
+                      amount: String(suggested),
                     });
                   }}
                   className="w-full text-sm border border-gray-200 rounded-xl p-3 bg-gray-50"
                 >
                   <option value="">Selecciona una reserva...</option>
-                  {reservations.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.reservationCode} · {r.guest?.fullName || 'Huésped'} (Saldo ${Number(r.balanceDue ?? r.totalPrice).toLocaleString('es-CO')})
-                    </option>
-                  ))}
+                  {reservations
+                    .filter((r) => r.status !== 'CANCELADA' && Number(r.balanceDue ?? r.totalPrice) > 0)
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.reservationCode} · {r.guest?.fullName || 'Huésped'} (Saldo ${Number(r.balanceDue ?? r.totalPrice).toLocaleString('es-CO')})
+                      </option>
+                    ))}
                 </select>
               </div>
 

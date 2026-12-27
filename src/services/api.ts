@@ -146,13 +146,25 @@ export const API_URL =
     ? import.meta.env.PUBLIC_API_URL || 'https://api-villamcj.markivo.site/api'
     : 'http://localhost:3000/api';
 
-function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+function authHeaders(extra: Record<string, string> = {}, includeJson = true): Record<string, string> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('guamal_token') : null;
   return {
-    'Content-Type': 'application/json',
+    ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...extra,
   };
+}
+
+function authNoBodyHeaders(): Record<string, string> {
+  return authHeaders({}, false);
+}
+
+function handleUnauthorized(res: Response) {
+  if (res.status === 401 && typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+    localStorage.removeItem('guamal_token');
+    localStorage.removeItem('guamal_user');
+    window.location.replace('/login');
+  }
 }
 
 function normalizeProperty(p: any): Property {
@@ -352,8 +364,9 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/blocks/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: authHeaders(),
+        headers: authNoBodyHeaders(),
       });
+      handleUnauthorized(res);
       return res.ok;
     } catch {
       return false;
@@ -556,7 +569,8 @@ export const api = {
   // --- PROPERTIES (ADMIN & MANAGEMENT) ---
   getAllProperties: async (): Promise<Property[]> => {
     try {
-      const res = await fetch(`${API_URL}/properties?all=true`, { headers: authHeaders() });
+      const res = await fetch(`${API_URL}/properties?all=true`, { headers: authNoBodyHeaders() });
+      handleUnauthorized(res);
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -566,8 +580,8 @@ export const api = {
       return [];
     } catch (e) {
       console.warn('Error fetching all properties:', e);
+      return [];
     }
-    return MOCK_PROPERTIES;
   },
 
   createProperty: async (data: Partial<Property>): Promise<{ success: boolean; property?: Property; error?: string }> => {
@@ -613,8 +627,9 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/properties/${id}`, {
         method: 'DELETE',
-        headers: authHeaders(),
+        headers: authNoBodyHeaders(),
       });
+      handleUnauthorized(res);
       return res.ok;
     } catch (e) {
       console.error('Error deleting property:', e);
@@ -698,8 +713,9 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/guests/${id}`, {
         method: 'DELETE',
-        headers: authHeaders(),
+        headers: authNoBodyHeaders(),
       });
+      handleUnauthorized(res);
       return res.ok;
     } catch (e) {
       console.error('Error deleting guest:', e);
@@ -898,8 +914,9 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/users/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: authHeaders(),
+        headers: authNoBodyHeaders(),
       });
+      handleUnauthorized(res);
       const json = await res.json();
       if (!res.ok) return { success: false, error: json.error || 'Error al eliminar usuario' };
       return { success: true };

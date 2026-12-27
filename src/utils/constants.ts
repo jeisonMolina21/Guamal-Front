@@ -53,3 +53,19 @@ export const BOGOTA_TZ = 'America/Bogota';
 export const DEFAULT_BRAND_NAME = 'Villa MCJ';
 export const DEFAULT_LOCATION = 'Vereda Las Violetas, Guamal, Meta, Colombia';
 export const DEFAULT_EMAIL = 'reservas@villamcj.com';
+
+export const ALLOWED_STATUS_TRANSITIONS: Record<string, string[]> = {
+  PENDIENTE: ['PENDIENTE', 'CONFIRMADA', 'CANCELADA'],
+  CONFIRMADA: ['CONFIRMADA', 'CHECK_IN', 'CANCELADA'],
+  CHECK_IN: ['CHECK_IN', 'COMPLETADA'],
+  COMPLETADA: ['COMPLETADA'],
+  CANCELADA: ['CANCELADA'],
+};
+
+export const RESERVATION_STATUS_LABELS: Record<string, string> = {
+  PENDIENTE: 'Pendiente',
+  CONFIRMADA: 'Confirmada',
+  CHECK_IN: 'Check-in',
+  COMPLETADA: 'Completada',
+  CANCELADA: 'Cancelada',
+};

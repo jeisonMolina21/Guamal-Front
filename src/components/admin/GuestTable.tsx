@@ -11,7 +11,12 @@ import { DEFAULT_BRAND_NAME } from '../../utils/constants';
 import './GuestTable.css';
 
 export const GuestTable: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'guests' | 'inquiries'>('guests');
+  const [activeTab, setActiveTab] = useState<'guests' | 'inquiries'>(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'inquiries') {
+      return 'inquiries';
+    }
+    return 'guests';
+  });
   const [guests, setGuests] = useState<any[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -169,11 +174,11 @@ export const GuestTable: React.FC = () => {
       g.email || '',
       g.cityOrigin || '',
       g.customerTag || 'NUEVO',
-      g.totalStays || (g.reservations ? g.reservations.length : 1),
-      g.totalSpent || 0,
+      g.totalStays ?? 0,
+      g.totalSpent ?? 0,
       g.notes || ''
     ]);
-    exportToCSV('Directorio_Huespedes_Guamal', headers, rows);
+    exportToCSV('Directorio_Huespedes_Villa_MCJ', headers, rows);
     showNotification('Excel de Huéspedes descargado correctamente.');
   };
 

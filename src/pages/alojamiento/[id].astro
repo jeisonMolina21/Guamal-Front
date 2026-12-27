@@ -396,6 +396,8 @@ const house = housesData[id || '1'] || housesData['1'];
 
             <a 
               href={`https://wa.me/${SITE.whatsapp}?text=Hola,%20quisiera%20consultar%20disponibilidad%20para%20la%20${encodeURIComponent(house.name)}`}
+              data-wa-link
+              data-wa-message={`Hola, quisiera consultar disponibilidad para ${house.name} en Villa MCJ`}
               target="_blank" 
               rel="noopener noreferrer"
               class="btn-editorial w-full border border-white/20 hover:border-white/40 text-[#F6F3EC]/85 hover:text-white py-3.5 rounded-full font-medium text-sm flex items-center justify-center gap-2"
@@ -439,13 +441,13 @@ const house = housesData[id || '1'] || housesData['1'];
         const rawId = btn.getAttribute('data-id') || '1';
         reservationStore.set({
           ...reservationStore.get(),
-          selectedPropertyId: CANONICAL_IDS[rawId] || rawId
+          selectedPropertyId: CANONICAL_IDS[rawId] || rawId,
+          selectedPropertyIds: '',
         });
         isBookingModalOpen.set(true);
       };
     }
   }
 
-  initDetailButton();
   document.addEventListener('astro:page-load', initDetailButton);
 </script>

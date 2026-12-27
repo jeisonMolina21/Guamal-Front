@@ -66,19 +66,19 @@ export const ReportsDashboard: React.FC = () => {
           guestName,
           r.guest?.phone || '',
           r.guest?.email || '',
-          r.property ? r.property.name : 'Guamal Mini Barrio',
+          r.property ? r.property.name : 'Villa MCJ',
           r.checkIn,
           r.checkOut,
           r.guestsCount,
           r.totalPrice,
-          r.depositRequired || Math.round(r.totalPrice * 0.5),
-          r.balanceDue || Math.round(r.totalPrice * 0.5),
+          r.depositRequired ?? Math.round(r.totalPrice * 0.5),
+          r.balanceDue ?? r.totalPrice,
           r.status,
           r.source || 'WEB_DIRECT',
           r.createdAt ? new Date(r.createdAt).toLocaleString('es-CO') : ''
         ];
       });
-      exportToCSV('Reporte_Completo_Reservas_Guamal', headers, rows);
+      exportToCSV('Reporte_Completo_Reservas_Villa_MCJ', headers, rows);
     } finally {
       setLoading(false);
     }
@@ -100,14 +100,14 @@ export const ReportsDashboard: React.FC = () => {
           p.reservation?.reservationCode || p.reservationId || 'N/A',
           guestName,
           guest?.phone || '',
-          p.reservation?.property?.name || 'Guamal Mini Barrio',
+          p.reservation?.property?.name || 'Villa MCJ',
           p.amount,
           p.method || 'TRANSFERENCIA',
           p.status || 'PENDIENTE',
           p.createdAt ? new Date(p.createdAt).toLocaleDateString('es-CO') : (p.date || '')
         ];
       });
-      exportToCSV('Libro_Caja_Pagos_Guamal', headers, rows);
+      exportToCSV('Libro_Caja_Pagos_Villa_MCJ', headers, rows);
     } finally {
       setLoading(false);
     }
@@ -131,11 +131,11 @@ export const ReportsDashboard: React.FC = () => {
         g.email || '',
         g.cityOrigin || '',
         g.customerTag || 'NUEVO',
-        g.totalStays || 1,
-        g.totalSpent || 0,
+        g.totalStays ?? 0,
+        g.totalSpent ?? 0,
         g.notes || ''
       ]);
-      exportToCSV('Directorio_Clientes_Fidelizacion_Guamal', headers, rows);
+      exportToCSV('Directorio_Clientes_Fidelizacion_Villa_MCJ', headers, rows);
     } finally {
       setLoading(false);
     }

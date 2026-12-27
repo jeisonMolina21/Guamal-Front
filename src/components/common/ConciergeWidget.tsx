@@ -183,7 +183,7 @@ export const ConciergeWidget: React.FC = () => {
     ]);
 
     addBotMessage(
-      'Villa MCJ es un refugio boutique con 3 cabañas exclusivas:',
+      'Villa MCJ cuenta con refugios campestres independientes en Guamal, Meta:',
       'cabins'
     );
   };
@@ -200,7 +200,7 @@ export const ConciergeWidget: React.FC = () => {
     ]);
 
     addBotMessage(
-      'Villa MCJ está en una ubicación privilegiada de Guamal, Meta:\n\n• 🌊 Río Humadea (10 min): Pozas de agua cristalina y gastronomía llanera.\n• 🏞️ Cascada Monserrate Bajo (15 min): Senderismo ecológico en el piedemonte.\n• 🍫 Ruta del Cacao & Orotoy (12 min): Agroturismo y cata de chocolate local.\n\n¿Quieres que te preparemos un plan para tu visita?',
+      'Villa MCJ está en una ubicación privilegiada de Guamal, Meta:\n\n• 🌊 Río Humadea (10 min): Pozas de agua cristalina y gastronomía llanera.\n• 🏞️ Cascada Monserrate Bajo (25 min): Senderismo ecológico en el piedemonte.\n• 🍫 Ruta del Cacao & Orotoy (12 min): Agroturismo y cata de chocolate local.\n\n¿Quieres que te preparemos un plan para tu visita?',
       'options',
       [
         {
@@ -224,7 +224,7 @@ export const ConciergeWidget: React.FC = () => {
     try {
       api.createInquiry({
         fullName: name,
-        phone: 'WhatsApp Concierge',
+        phone: '',
         channel: 'WIDGET_CONCIERGE',
         guestsCount: Number(reservationStore.get().guestsCount) || 2,
         message
@@ -291,7 +291,7 @@ export const ConciergeWidget: React.FC = () => {
           'options',
           [
             { label: '📅 Consultar Disponibilidad', action: handleSelectCheckAvailability },
-            { label: '🏡 Conocer las 3 Cabañas', action: handleSelectCabinsInfo },
+            { label: '🏡 Conocer las Cabañas', action: handleSelectCabinsInfo },
             { label: '💬 Hablar por WhatsApp', action: () => handleSelectWhatsApp(userText) }
           ]
         );
@@ -524,7 +524,7 @@ export const ConciergeWidget: React.FC = () => {
                     className="py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-white/90 text-[11px] flex items-center gap-1.5 cursor-pointer"
                   >
                     <Home size={12} className="text-[#E5C38F]" />
-                    <span>3 Cabañas</span>
+                    <span>Cabañas</span>
                   </button>
 
                   <button

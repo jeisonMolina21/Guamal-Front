@@ -119,7 +119,11 @@ export function Scene3Cabanas() {
   };
 
   const handleBookCabin = (id: string) => {
-    reservationStore.setKey('selectedPropertyId', id);
+    reservationStore.set({
+      ...reservationStore.get(),
+      selectedPropertyId: id,
+      selectedPropertyIds: '',
+    });
     isBookingModalOpen.set(true);
   };
 

@@ -6,6 +6,7 @@ import { isBookingModalOpen, isMobileMenuOpen, isHomeChromeVisible } from '../..
 import { currentUser, isAuthModalOpen } from '../../store/authStore';
 import { SITE } from '../../config/site';
 import { publicSettings } from '../../store/settingsStore';
+import { isStaffRole } from '../../utils/constants';
 
 const NAV_LINKS = [
   { label: 'Cabañas', href: '/alojamiento' },
@@ -101,9 +102,9 @@ export function Navbar({
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {user ? (
               <a
-                href="/admin"
+                href={isStaffRole(user.role) ? '/admin' : '/reservar/mi-reserva'}
                 className={`btn-editorial inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-normal ${subtleBtn}`}
-                title={`Panel de administración (${user.name})`}
+                title={isStaffRole(user.role) ? `Panel de administración (${user.name})` : 'Mi reserva'}
               >
                 <User size={15} />
                 <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
@@ -198,8 +199,8 @@ export function Navbar({
                   {liveSettings.whatsappDisplay || SITE.phoneDisplay}
                 </a>
                 {user ? (
-                  <a href="/admin" className="text-[#F6F3EC] underline underline-offset-4">
-                    Panel
+                  <a href={isStaffRole(user.role) ? '/admin' : '/reservar/mi-reserva'} className="text-[#F6F3EC] underline underline-offset-4">
+                    {isStaffRole(user.role) ? 'Panel' : 'Mi reserva'}
                   </a>
                 ) : (
                   <button

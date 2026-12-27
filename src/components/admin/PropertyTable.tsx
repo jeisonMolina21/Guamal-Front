@@ -46,6 +46,7 @@ export const PropertyTable: React.FC = () => {
       showNotification(err.message || 'Error al cargar el archivo', 'error');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -140,10 +141,18 @@ export const PropertyTable: React.FC = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) return;
+    if (!formData.name.trim()) return;
     setSaving(true);
     try {
-      const result = await api.createProperty(formData);
+      const result = await api.createProperty({
+        ...formData,
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        capacity: Number(formData.capacity),
+        pricePerNight: Number(formData.pricePerNight),
+        bedrooms: Number(formData.bedrooms),
+        bathrooms: Number(formData.bathrooms),
+      });
       if (result.success) {
         showNotification(`¡Cabaña "${formData.name}" creada con éxito!`);
         setIsNewModalOpen(false);

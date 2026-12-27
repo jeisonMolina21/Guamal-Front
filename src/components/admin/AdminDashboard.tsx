@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { exportToCSV } from '../../utils/exportToExcel';
+import { parseLocalDate } from '../../utils/formatters';
 import './AdminDashboard.css';
 
 export const AdminDashboard: React.FC = () => {
@@ -35,7 +36,7 @@ export const AdminDashboard: React.FC = () => {
         r.reservationCode || r.id,
         r.guest ? (r.guest.fullName || `${r.guest.firstName || ''} ${r.guest.lastName || ''}`) : 'Sin asignar',
         r.guest?.phone || '',
-        r.property?.name || 'Guamal Mini Barrio',
+        r.property?.name || 'Villa MCJ',
         r.checkIn,
         r.checkOut,
         r.guestsCount,
@@ -70,15 +71,9 @@ export const AdminDashboard: React.FC = () => {
   const checkinsToday = data?.checkinsToday || 0;
   const pendingInquiries = data?.pendingInquiries || 0;
   const recentArrivals = data?.recentArrivals || [];
-  const revenueTrend = data?.revenueTrend || [
-    { month: 'May', revenue: 450000 },
-    { month: 'Jun', revenue: 620000 },
-    { month: 'Jul', revenue: 890000 },
-    { month: 'Ago', revenue: 780000 },
-    { month: 'Sep', revenue: monthlyRevenue || 950000 }
-  ];
+  const revenueTrend = Array.isArray(data?.revenueTrend) ? data.revenueTrend : [];
 
-  const maxRevenue = Math.max(...revenueTrend.map((t: any) => t.revenue), 1000000);
+  const maxRevenue = Math.max(...revenueTrend.map((t: any) => t.revenue), 1);
 
   return (
     <div className="space-y-8">
@@ -86,7 +81,7 @@ export const AdminDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-guamal-green to-[#284E46] text-white p-6 rounded-3xl shadow-lg shadow-guamal-green/10">
         <div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 rounded-full text-xs font-semibold backdrop-blur-sm mb-2 text-guamal-cream">
-            <Sparkles size={12} /> Estado del Sistema: Conectado a MariaDB
+            <Sparkles size={12} /> {data ? 'Estado del Sistema: Conectado a MariaDB' : 'Sin conexión con la API'}
           </span>
           <h2 className="text-xl font-serif font-bold">Panel Principal de Administración</h2>
           <p className="text-xs text-white/80">Monitoreo de ocupación, llegadas de huéspedes y flujo financiero.</p>
@@ -100,7 +95,7 @@ export const AdminDashboard: React.FC = () => {
             Exportar Informe Rápido
           </button>
           <a
-            href="/admin/reservas"
+            href="/admin/calendario"
             className="bg-white text-guamal-green hover:bg-guamal-cream px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 shadow-sm"
           >
             <Calendar size={16} />
@@ -245,7 +240,8 @@ export const AdminDashboard: React.FC = () => {
               ) : (
                 recentArrivals.map((res: any) => {
                   const guestName = res.guest ? (res.guest.fullName || `${res.guest.firstName || ''} ${res.guest.lastName || ''}`) : 'Huésped';
-                  const propName = res.property ? res.property.name : 'Casa Guamal';
+                  const propName = res.property ? res.property.name : 'Villa MCJ';
+                  const parsedCheckIn = parseLocalDate(res.checkIn);
                   const initial = guestName.charAt(0).toUpperCase();
 
                   return (
@@ -260,7 +256,7 @@ export const AdminDashboard: React.FC = () => {
                         <div>
                           <p className="font-semibold text-xs sm:text-sm text-gray-900 line-clamp-1">{guestName}</p>
                           <p className="text-[11px] text-gray-500">
-                            {propName} • {res.checkIn ? new Date(res.checkIn).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : 'Fecha pendiente'}
+                            {propName} • {parsedCheckIn ? parsedCheckIn.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : 'Fecha pendiente'}
                           </p>
                         </div>
                       </div>
@@ -268,6 +264,7 @@ export const AdminDashboard: React.FC = () => {
                         res.status === 'CONFIRMADA' ? 'bg-green-100 text-green-800' :
                         res.status === 'CHECK_IN' ? 'bg-blue-100 text-blue-800' :
                         res.status === 'COMPLETADA' ? 'bg-purple-100 text-purple-800' :
+                        res.status === 'CANCELADA' ? 'bg-red-100 text-red-800' :
                         'bg-amber-100 text-amber-800'
                       }`}>
                         {res.status}

@@ -20,8 +20,10 @@ export function buildPhoneHref(raw?: string | null): string {
 }
 
 export function buildWhatsAppUrl(phone?: string | null, message?: string): string {
-  const d = cleanPhoneDigits(phone);
+  let d = cleanPhoneDigits(phone);
   if (!d) return '#';
+  // Prepend Colombia country code for 10-digit mobile numbers (3xx...)
+  if (d.length === 10 && d.startsWith('3')) d = `57${d}`;
   const base = `https://wa.me/${d}`;
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
@@ -64,6 +66,14 @@ export function formatShortDateEs(iso?: string | null): string {
     year: 'numeric',
     timeZone: 'UTC',
   });
+}
+
+export function parseLocalDate(iso?: string | null): Date | null {
+  if (!iso) return null;
+  const clean = String(iso).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+  const [y, m, d] = clean.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
 export function resolveAssetUrl(url?: string | null, apiBaseUrl?: string): string {

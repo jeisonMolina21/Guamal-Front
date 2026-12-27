@@ -1,4 +1,5 @@
 import { API_URL, MOCK_PROPERTIES, type Property } from '../services/api';
+import { getTodayBogotaIso, resolveAssetUrl } from './formatters';
 
 export interface BookingBundle {
   id: string;
@@ -61,7 +62,7 @@ export async function findBookingBundles(
           description: p.description || '',
           capacity: Number(p.capacity) || 0,
           pricePerNight: Number(p.pricePerNight || p.basePrice) || 0,
-          imageUrl: p.imageUrl || '/hero-cabanas.jpg',
+          imageUrl: resolveAssetUrl(p.imageUrl, API_URL),
         }));
       }
     }
@@ -124,12 +125,7 @@ export async function findBookingBundles(
  * Local calendar helper: YYYY-MM-DD in Colombia time (America/Bogota, UTC-5).
  */
 export function todayIsoLocal(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
+  return getTodayBogotaIso();
 }
 
 /**

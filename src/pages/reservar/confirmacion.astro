@@ -30,7 +30,7 @@ import { SITE } from '../../config/site';
 
       <ul class="mt-10 border-y border-white/12 divide-y divide-white/10 text-left text-sm text-[#F6F3EC]/78">
         <li class="py-4">Revisa tu WhatsApp: nuestro anfitrión te compartirá el resumen.</li>
-        <li class="py-4">Formaliza el abono del 50% para confirmar el bloqueo de la cabaña.</li>
+        <li id="confirmation-deposit-line" class="py-4">Formaliza el anticipo para confirmar el bloqueo de la cabaña.</li>
         <li class="py-4">Te esperamos en <span data-address-text>{SITE.location}</span>.</li>
       </ul>
 
@@ -49,10 +49,11 @@ import { SITE } from '../../config/site';
         </a>
 
         <a
-          href="/"
+          id="confirmation-manage-link"
+          href="/reservar/mi-reserva"
           class="btn-editorial px-7 py-3.5 rounded-full border border-white/25 hover:bg-white/10 text-[#F6F3EC] text-sm font-medium"
         >
-          Volver al inicio
+          Ver mi reserva
         </a>
       </div>
     </div>
@@ -62,24 +63,40 @@ import { SITE } from '../../config/site';
 </BaseLayout>
 
 <script>
-  import { applyLiveSettingsToDom } from '../../store/settingsStore';
+  import { applyLiveSettingsToDom, publicSettings } from '../../store/settingsStore';
 
   function hydrateConfirmation() {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('id') || params.get('code');
+    const ref = params.get('ref');
+    const depositLine = document.getElementById('confirmation-deposit-line');
+    if (depositLine) {
+      const pct = publicSettings.get().minDepositPercent || 50;
+      depositLine.textContent = ref
+        ? `Referencia de pago recibida (${ref}). Estamos verificando tu transacción.`
+        : `Formaliza el abono del ${pct}% para confirmar el bloqueo de la cabaña.`;
+    }
     if (!code) return;
     const line = document.getElementById('confirmation-code-line');
     const codeEl = document.getElementById('confirmation-code');
     const wa = document.getElementById('confirmation-wa-link');
+    const manage = document.getElementById('confirmation-manage-link') as HTMLAnchorElement | null;
     if (line && codeEl) {
       codeEl.textContent = code;
       line.classList.remove('hidden');
     }
+    if (manage) {
+      manage.href = `/reservar/mi-reserva?code=${encodeURIComponent(code)}`;
+    }
     if (wa) {
-      wa.setAttribute('data-wa-message', `Hola, acabo de solicitar la reserva ${code} en Villa MCJ`);
+      wa.setAttribute(
+        'data-wa-message',
+        ref
+          ? `Hola, realicé el pago de la reserva ${code} (Ref: ${ref}) en Villa MCJ`
+          : `Hola, acabo de solicitar la reserva ${code} en Villa MCJ`
+      );
       applyLiveSettingsToDom();
     }
   }
-  hydrateConfirmation();
   document.addEventListener('astro:page-load', hydrateConfirmation);
 </script>

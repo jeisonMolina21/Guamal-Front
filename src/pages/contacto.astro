@@ -157,7 +157,7 @@ import { SITE } from '../config/site';
               Cómo llegar
             </h2>
             <p class="mt-2 text-sm text-[#445651] leading-relaxed mb-5">
-              Zona campestre vía Humadea en Guamal, Meta, a 45 minutos de Villavicencio por carretera pavimentada.
+              <span data-address-text>{SITE.location}</span>, a 45 minutos de Villavicencio por carretera pavimentada.
             </p>
             <div class="rounded-2xl overflow-hidden border border-[#11221E]/14 aspect-[16/10] bg-[#ECE7DC]">
               <iframe
@@ -200,37 +200,63 @@ import { SITE } from '../config/site';
   function initContactForm() {
     const form = document.getElementById('contact-form') as HTMLFormElement | null;
     const successMsg = document.getElementById('contact-success');
-    const submitBtn = document.getElementById('contact-submit-btn');
+    const submitBtn = document.getElementById('contact-submit-btn') as HTMLButtonElement | null;
 
     if (!form || !successMsg || !submitBtn) return;
+
+    let errorBox = document.getElementById('contact-error');
+    if (!errorBox) {
+      errorBox = document.createElement('div');
+      errorBox.id = 'contact-error';
+      errorBox.className = 'hidden mt-4 p-4 rounded-2xl bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-sm text-[#7A2F18]';
+      form.appendChild(errorBox);
+    }
+
+    const labelSpan = submitBtn.querySelector('span');
+    const originalLabel = labelSpan?.textContent || 'Enviar mensaje';
+
     form.onsubmit = async (e) => {
       e.preventDefault();
-      submitBtn.setAttribute('disabled', 'true');
-      submitBtn.textContent = 'Enviando...';
+      errorBox?.classList.add('hidden');
+      submitBtn.disabled = true;
+      if (labelSpan) labelSpan.textContent = 'Enviando...';
 
       const formData = new FormData(form);
       try {
-        await fetch(`${API_URL}/inquiries`, {
+        const res = await fetch(`${API_URL}/inquiries`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            fullName: formData.get('name'),
-            phone: formData.get('phone'),
-            email: formData.get('email'),
-            message: formData.get('message'),
+            fullName: String(formData.get('name') || '').trim(),
+            phone: String(formData.get('phone') || '').trim(),
+            email: String(formData.get('email') || '').trim(),
+            message: String(formData.get('message') || '').trim(),
             channel: 'FORMULARIO_CONTACTO',
           }),
         });
-      } catch (err) {
-        console.warn('Inquiry post error:', err);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (errorBox) {
+            errorBox.textContent = data.error || 'No se pudo enviar el mensaje. Verifica los datos e intenta nuevamente.';
+            errorBox.classList.remove('hidden');
+          }
+          submitBtn.disabled = false;
+          if (labelSpan) labelSpan.textContent = originalLabel;
+          return;
+        }
+        form.reset();
+        submitBtn.classList.add('hidden');
+        successMsg.classList.remove('hidden');
+      } catch {
+        if (errorBox) {
+          errorBox.textContent = 'Error de conexión con el servidor. Intenta de nuevo o escríbenos por WhatsApp.';
+          errorBox.classList.remove('hidden');
+        }
+        submitBtn.disabled = false;
+        if (labelSpan) labelSpan.textContent = originalLabel;
       }
-
-      form.reset();
-      submitBtn.classList.add('hidden');
-      successMsg.classList.remove('hidden');
     };
   }
 
-  initContactForm();
   document.addEventListener('astro:page-load', initContactForm);
 </script>

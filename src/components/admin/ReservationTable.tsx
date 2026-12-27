@@ -5,6 +5,7 @@ import { Search, Clock, Download } from 'lucide-react';
 import { api, type Property } from '../../services/api';
 import { exportToCSV } from '../../utils/exportToExcel';
 import { parseLocalDate } from '../../utils/bookingEngine';
+import { ALLOWED_STATUS_TRANSITIONS, RESERVATION_STATUS_LABELS } from '../../utils/constants';
 import './ReservationTable.css';
 
 function resolveCabinNames(res: any, propertyMap: Map<string, string>): string {
@@ -49,9 +50,14 @@ export const ReservationTable: React.FC = () => {
   }, []);
 
   const handleStatusChange = async (id: string, newStatus: string) => {
+    if (newStatus === 'CANCELADA' && !confirm('¿Seguro que deseas cancelar esta reserva? Se liberarán las fechas.')) {
+      return;
+    }
     const ok = await api.updateReservationStatus(id, newStatus);
     if (ok) {
       await loadReservations();
+    } else {
+      alert('No se pudo cambiar el estado de la reserva (verifica la transición o posibles conflictos).');
     }
   };
 
@@ -85,7 +91,7 @@ export const ReservationTable: React.FC = () => {
         r.guestsCount,
         r.totalPrice,
         r.depositRequired ?? Math.round(r.totalPrice * 0.5),
-        r.balanceDue ?? Math.round(r.totalPrice * 0.5),
+        r.balanceDue ?? r.totalPrice,
         r.status,
         r.source || 'WEB_DIRECT',
         r.createdAt ? new Date(r.createdAt).toLocaleDateString('es-CO') : '',
@@ -199,8 +205,9 @@ export const ReservationTable: React.FC = () => {
                     <td className="p-4 text-center">
                       <select
                         value={res.status}
+                        disabled={res.status === 'COMPLETADA' || res.status === 'CANCELADA'}
                         onChange={(e) => handleStatusChange(res.id, e.target.value)}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none cursor-pointer ${
+                        className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                           res.status === 'CONFIRMADA' ? 'bg-green-50 text-green-800 border-green-200' :
                           res.status === 'PENDIENTE' ? 'bg-orange-50 text-orange-800 border-orange-200' :
                           res.status === 'CHECK_IN' ? 'bg-blue-50 text-blue-800 border-blue-200' :
@@ -208,11 +215,11 @@ export const ReservationTable: React.FC = () => {
                           'bg-red-50 text-red-800 border-red-200'
                         }`}
                       >
-                        <option value="PENDIENTE">PENDIENTE</option>
-                        <option value="CONFIRMADA">CONFIRMADA</option>
-                        <option value="CHECK_IN">CHECK-IN</option>
-                        <option value="COMPLETADA">COMPLETADA</option>
-                        <option value="CANCELADA">CANCELADA</option>
+                        {(ALLOWED_STATUS_TRANSITIONS[res.status] || [res.status]).map((st) => (
+                          <option key={st} value={st}>
+                            {(RESERVATION_STATUS_LABELS[st] || st).toUpperCase()}
+                          </option>
+                        ))}
                       </select>
                     </td>
                   </tr>

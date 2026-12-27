@@ -82,8 +82,13 @@ export const TimelineCalendar: React.FC = () => {
   };
 
   const handleDeleteBlock = async (id: string) => {
+    if (!confirm('¿Eliminar este bloqueo de fechas?')) return;
     const ok = await api.deleteBlock(id);
-    if (ok) await loadData();
+    if (ok) {
+      await loadData();
+    } else {
+      alert('No se pudo eliminar el bloqueo. Intenta nuevamente.');
+    }
   };
 
   const startDate = startOfWeek(currentDate, { weekStartsOn: 1 });

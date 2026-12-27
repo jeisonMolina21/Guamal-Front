@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { useStore } from '@nanostores/react';
 import { reservationStore } from '../../store/reservationStore';
 import { getAvailableCapacity } from '../../utils/bookingEngine';
@@ -11,7 +11,9 @@ export const BookingSearch: React.FC<{
   isModal?: boolean;
   onSearchComplete?: () => void;
   propertyId?: string;
-}> = ({ isModal = false, onSearchComplete, propertyId }) => {
+  redirectTo?: string;
+}> = ({ isModal = false, onSearchComplete, propertyId, redirectTo }) => {
+  const guestsSelectId = useId();
   const state = useStore(reservationStore);
 
   const [checkIn, setCheckIn] = useState(state.checkInDate || getBogotaDateAhead(1));
@@ -27,10 +29,9 @@ export const BookingSearch: React.FC<{
       if (checkIn && checkOut) {
         const capacity = await getAvailableCapacity(checkIn, checkOut);
         if (isMounted) {
-          const cap = capacity > 0 ? capacity : 15;
-          setMaxCapacity(cap);
-          if (parseInt(guests, 10) > cap && cap > 0) {
-            setGuests(cap.toString());
+          setMaxCapacity(capacity);
+          if (capacity > 0 && parseInt(guests, 10) > capacity) {
+            setGuests(capacity.toString());
           }
         }
       } else if (isMounted) {
@@ -83,6 +84,8 @@ export const BookingSearch: React.FC<{
 
     if (onSearchComplete) {
       onSearchComplete();
+    } else if (redirectTo) {
+      window.location.href = redirectTo;
     } else {
       isBookingModalOpen.set(true);
     }
@@ -135,11 +138,11 @@ export const BookingSearch: React.FC<{
         <div
           className={`${isModal ? '' : 'md:col-span-3'} rounded-2xl px-4 py-3 transition-colors duration-180 ${fieldClasses}`}
         >
-          <label htmlFor="bs-guests" className={labelClasses}>
+          <label htmlFor={guestsSelectId} className={labelClasses}>
             Huéspedes
           </label>
           <select
-            id="bs-guests"
+            id={guestsSelectId}
             value={guests}
             onChange={(e) => setGuests(e.target.value)}
             disabled={maxCapacity === 0}
@@ -152,8 +155,8 @@ export const BookingSearch: React.FC<{
                 </option>
               ))
             ) : (
-              <option value="1" className="bg-[#0A110F] text-[#F6F3EC]">
-                -
+              <option value="0" className="bg-[#0A110F] text-[#F6F3EC]">
+                Sin cupo
               </option>
             )}
           </select>

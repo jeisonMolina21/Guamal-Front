@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Phone, MessageSquare, Clock, MapPin, CreditCard, Tag, Plus, Check, Save, AlertCircle } from 'lucide-react';
+import { Settings, Tag, Plus, Check, Save } from 'lucide-react';
 import { api, type SystemSetting, type Package } from '../../services/api';
 import './SettingsPanel.css';
 
@@ -72,10 +72,20 @@ export const SettingsPanel: React.FC = () => {
     }
   };
 
+  const [pkgSubmitting, setPkgSubmitting] = useState(false);
+
   const handleCreatePackage = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pkgSubmitting) return;
     setPkgError(null);
-    const result = await api.createPackage(newPkg);
+    setPkgSubmitting(true);
+    const result = await api.createPackage({
+      ...newPkg,
+      title: newPkg.title.trim(),
+      slug: newPkg.slug.trim().toLowerCase(),
+      description: newPkg.description.trim(),
+    });
+    setPkgSubmitting(false);
     if (result.success) {
       setShowNewPkgModal(false);
       setNewPkg({ title: '', slug: '', description: '', discountPercentage: 10, minNights: 2, minGuests: 2 });
@@ -282,10 +292,15 @@ export const SettingsPanel: React.FC = () => {
 
           {/* Modal to create new package */}
           {showNewPkgModal && (
-            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl animate-in fade-in zoom-in-95">
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowNewPkgModal(false)}>
+              <div className="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
                 <h3 className="font-serif font-bold text-xl text-gray-900 mb-2">Nuevo Paquete / Promoción</h3>
-                <p className="text-xs text-gray-500 mb-6">Crea una oferta especial disponible para que los huéspedes reserven.</p>
+                <p className="text-xs text-gray-500 mb-4">Crea una oferta especial disponible para que los huéspedes reserven.</p>
+                {pkgError && (
+                  <div className="mb-4 rounded-xl bg-red-50 border border-red-200 text-red-800 px-3.5 py-2.5 text-xs">
+                    {pkgError}
+                  </div>
+                )}
 
                 <form onSubmit={handleCreatePackage} className="space-y-4">
                   <div>
@@ -297,7 +312,13 @@ export const SettingsPanel: React.FC = () => {
                       value={newPkg.title}
                       onChange={(e) => {
                         const title = e.target.value;
-                        const slug = title.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+                        const slug = title
+                          .toLowerCase()
+                          .normalize('NFD')
+                          .replace(/[\u0300-\u036f]/g, '')
+                          .replace(/[^a-z0-9]/g, '-')
+                          .replace(/-+/g, '-')
+                          .replace(/^-|-$/g, '');
                         setNewPkg({ ...newPkg, title, slug });
                       }}
                       className="w-full text-sm border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-guamal-green"

@@ -47,7 +47,7 @@ export const AvailabilityList: React.FC = () => {
   }, [state.checkInDate, state.checkOutDate, state.guestsCount]);
 
   const handleSelect = (propertyId: string) => {
-    reservationStore.set({ ...state, selectedPropertyId: propertyId });
+    reservationStore.set({ ...state, selectedPropertyId: propertyId, selectedPropertyIds: '' });
     window.location.href = `/reservar/checkout`;
   };
 
@@ -69,7 +69,7 @@ export const AvailabilityList: React.FC = () => {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-16 bg-white/60 backdrop-blur-md rounded-3xl shadow-sm border border-white/50">
           <h3 className="text-2xl font-serif text-gray-800 mb-3">No hay casas disponibles</h3>
           <p className="text-gray-500 max-w-md mx-auto">Lo sentimos, no hay disponibilidad para estas fechas o cantidad de personas. Por favor intenta con otras fechas.</p>
-          <button onClick={() => window.location.reload()} className="inline-block mt-6 px-6 py-2 border-2 border-guamal-green text-guamal-green rounded-full font-medium hover:bg-guamal-green hover:text-white transition-colors">Volver a buscar</button>
+          <a href="/reservar" className="inline-block mt-6 px-6 py-2 border-2 border-guamal-green text-guamal-green rounded-full font-medium hover:bg-guamal-green hover:text-white transition-colors">Volver a buscar</a>
         </motion.div>
       ) : (
         <>

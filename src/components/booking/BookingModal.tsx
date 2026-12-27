@@ -8,9 +8,9 @@ import { BookingSearch } from '../home/BookingSearch';
 import { CheckoutForm } from './CheckoutForm';
 import { BookingSummary } from './BookingSummary';
 import { findBookingBundles, todayIsoLocal, type BookingBundle } from '../../utils/bookingEngine';
-import { api, MOCK_PROPERTIES } from '../../services/api';
+import { api, API_URL, MOCK_PROPERTIES } from '../../services/api';
 import { publicSettings } from '../../store/settingsStore';
-import { buildWhatsAppUrl, formatCOP } from '../../utils/formatters';
+import { buildWhatsAppUrl, formatCOP, resolveAssetUrl } from '../../utils/formatters';
 
 const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -164,7 +164,7 @@ export const BookingModal: React.FC = () => {
 
               <div className="hidden md:block md:w-2/5 relative bg-[#11221E] overflow-hidden">
                 <img
-                  src={selectedCabin.imageUrl || '/hero-cabanas.jpg'}
+                  src={resolveAssetUrl(selectedCabin.imageUrl, API_URL)}
                   alt={selectedCabin.name}
                   className="absolute inset-0 w-full h-full object-cover"
                 />
@@ -364,12 +364,18 @@ export const BookingModal: React.FC = () => {
 
                           <button
                             type="button"
-                            disabled={checkoutLoading}
+                            disabled={checkoutLoading || (Boolean(activeReservation?.expiresAt) && secondsLeft === 0)}
                             onClick={handleStartPayment}
                             className="btn-editorial w-full py-3.5 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] font-medium text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                           >
                             <CreditCard size={16} />
-                            <span>{checkoutLoading ? 'Preparando pago...' : 'Continuar al pago'}</span>
+                            <span>
+                              {checkoutLoading
+                                ? 'Preparando pago...'
+                                : activeReservation?.expiresAt && secondsLeft === 0
+                                  ? 'Tiempo expirado'
+                                  : 'Continuar al pago'}
+                            </span>
                           </button>
 
                           <button
