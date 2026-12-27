@@ -9,7 +9,8 @@ import { CheckoutForm } from './CheckoutForm';
 import { BookingSummary } from './BookingSummary';
 import { findBookingBundles, todayIsoLocal, type BookingBundle } from '../../utils/bookingEngine';
 import { api, MOCK_PROPERTIES } from '../../services/api';
-import { SITE } from '../../config/site';
+import { publicSettings } from '../../store/settingsStore';
+import { buildWhatsAppUrl, formatCOP } from '../../utils/formatters';
 
 const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -18,6 +19,7 @@ type ModalStep = 'SEARCH' | 'RESULTS' | 'CHECKOUT' | 'PAYMENT' | 'CONFIRMATION';
 export const BookingModal: React.FC = () => {
   const isOpen = useStore(isBookingModalOpen);
   const resState = useStore(reservationStore);
+  const liveSettings = useStore(publicSettings);
   const reduce = useReducedMotion();
 
   const [step, setStep] = useState<ModalStep>('SEARCH');
@@ -167,7 +169,7 @@ export const BookingModal: React.FC = () => {
                   className="absolute inset-0 w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0A110F] via-[#0A110F]/55 to-[#0A110F]/22 flex flex-col justify-end p-8">
-                  <p className="text-sm text-[#F6F3EC]/70">Villa MCJ · Guamal, Meta</p>
+                  <p className="text-sm text-[#F6F3EC]/70">Villa MCJ · {liveSettings.address}</p>
                   <h3 className="mt-1 font-display-serif text-3xl font-light text-[#F6F3EC]">
                     {selectedCabin.name}
                   </h3>
@@ -387,7 +389,7 @@ export const BookingModal: React.FC = () => {
                           <div className="flex items-center justify-between gap-3">
                             <span className="text-[#F6F3EC]/70">Monto a transferir</span>
                             <strong className="tabular-nums text-[#F6F3EC]">
-                              ${Number(checkoutResult.amount || 0).toLocaleString('es-CO')} COP
+                              {formatCOP(checkoutResult.amount)} COP
                             </strong>
                           </div>
                           {checkoutResult.bankTransfer?.bancolombia && (
@@ -404,9 +406,10 @@ export const BookingModal: React.FC = () => {
                           )}
 
                           <a
-                            href={`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(
-                              `Hola, envío comprobante de pago de la reserva ${confirmedId} (Ref: ${checkoutResult.reference}, Monto: $${Number(checkoutResult.amount || 0).toLocaleString('es-CO')} COP).`
-                            )}`}
+                            href={buildWhatsAppUrl(
+                              liveSettings.whatsappDigits,
+                              `Hola, envío comprobante de pago de la reserva ${confirmedId} (Ref: ${checkoutResult.reference}, Monto: ${formatCOP(checkoutResult.amount)} COP).`
+                            )}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="btn-editorial w-full py-3 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] font-medium text-sm flex items-center justify-center gap-2"
@@ -447,7 +450,10 @@ export const BookingModal: React.FC = () => {
                       </p>
                       <div className="mt-8 flex flex-col sm:flex-row gap-3 w-full max-w-sm">
                         <a
-                          href={`https://wa.me/${SITE.whatsapp}?text=Hola,%20acabo%20de%20reservar%20con%20el%20código%20${confirmedId}%20en%20Villa%20MCJ`}
+                          href={buildWhatsAppUrl(
+                            liveSettings.whatsappDigits,
+                            `Hola, acabo de reservar con el código ${confirmedId} en Villa MCJ`
+                          )}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="btn-editorial flex-1 py-3 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] text-sm font-medium inline-flex items-center justify-center gap-2"
