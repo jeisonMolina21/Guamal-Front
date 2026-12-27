@@ -7,7 +7,7 @@ import {
 import { useStore } from '@nanostores/react';
 import { isBookingModalOpen, isMobileMenuOpen } from '../../store/uiStore';
 import { reservationStore } from '../../store/reservationStore';
-import { api } from '../../services/api';
+import { api, MOCK_PROPERTIES } from '../../services/api';
 import { SITE } from '../../config/site';
 
 // Emil Kowalski & Apple Motion Tuning
@@ -129,28 +129,32 @@ export const ConciergeWidget: React.FC = () => {
     ]);
 
     addBotMessage(
-      'Contamos con 3 cabañas bioclimáticas independientes y piscina privada. ¿Para cuántos huéspedes deseas tu estadía?',
+      'Contamos con 6 cabañas independientes y piscina privada. ¿Para cuántos huéspedes deseas tu estadía?',
       'options',
       [
         {
-          label: '2 personas (Pareja)',
-          action: () => handleSelectGuests(2)
+          label: '2 personas (Suite Yarumo)',
+          action: () => handleSelectGuests(2, MOCK_PROPERTIES[4].id)
         },
         {
           label: '4 personas (Casa Ceiba)',
-          action: () => handleSelectGuests(4, '1')
+          action: () => handleSelectGuests(4, MOCK_PROPERTIES[0].id)
         },
         {
           label: '5 personas (Casa Samán)',
-          action: () => handleSelectGuests(5, '2')
+          action: () => handleSelectGuests(5, MOCK_PROPERTIES[1].id)
         },
         {
           label: '6 personas (Casa Moriche)',
-          action: () => handleSelectGuests(6, '3')
+          action: () => handleSelectGuests(6, MOCK_PROPERTIES[2].id)
         },
         {
-          label: '15 personas (Toda la Villa)',
-          action: () => handleSelectGuests(15, 'bundle')
+          label: '8 personas (Refugio Palma Real)',
+          action: () => handleSelectGuests(8, MOCK_PROPERTIES[5].id)
+        },
+        {
+          label: 'Grupo grande (10+ personas)',
+          action: () => handleSelectGuests(12)
         }
       ]
     );
@@ -158,9 +162,8 @@ export const ConciergeWidget: React.FC = () => {
 
   const handleSelectGuests = (count: number, propertyId?: string) => {
     reservationStore.setKey('guestsCount', String(count));
-    if (propertyId) {
-      reservationStore.setKey('selectedPropertyId', propertyId);
-    }
+    reservationStore.setKey('selectedPropertyIds', '');
+    reservationStore.setKey('selectedPropertyId', propertyId || '');
 
     setMessages(prev => [
       ...prev,

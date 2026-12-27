@@ -10,10 +10,10 @@ import Footer from '../components/layout/Footer.astro';
   <main class="flex-grow flex items-center justify-center pt-32 pb-20 px-5 bg-[#F6F3EC] min-h-[100svh]">
     <div class="w-full max-w-md bg-[#0A110F] text-[#F6F3EC] rounded-3xl border border-white/12 p-8 sm:p-10 shadow-2xl">
       <div class="mb-8">
-        <h1 class="font-display-serif text-4xl font-light tracking-[-0.03em]">
+        <h1 id="login-heading" class="font-display-serif text-4xl font-light tracking-[-0.03em]">
           Ingresar
         </h1>
-        <p class="mt-2 text-sm text-[#F6F3EC]/65">
+        <p id="login-subheading" class="mt-2 text-sm text-[#F6F3EC]/65">
           Panel de administración y control de Villa MCJ
         </p>
       </div>
@@ -61,6 +61,17 @@ import Footer from '../components/layout/Footer.astro';
           Acceso para equipo autorizado y huéspedes registrados.
         </p>
       </form>
+
+      <div id="role-picker-panel" class="hidden space-y-3">
+        <div id="role-picker-options" class="space-y-3"></div>
+        <button
+          type="button"
+          id="role-picker-back"
+          class="btn-editorial w-full mt-2 py-2.5 rounded-full text-sm text-[#F6F3EC]/65 hover:text-[#F6F3EC] cursor-pointer"
+        >
+          ← Usar otra cuenta
+        </button>
+      </div>
     </div>
   </main>
 
@@ -70,14 +81,132 @@ import Footer from '../components/layout/Footer.astro';
 <script>
   import { API_URL } from '../services/api';
 
+  const ROLE_COPY: Record<string, { label: string; desc: string; accent: string }> = {
+    SUPERADMIN: {
+      label: 'Superadmin',
+      desc: 'Control total del sistema, usuarios, tarifas y configuración.',
+      accent: '#D49A3A',
+    },
+    ADMINISTRADOR: {
+      label: 'Administrador',
+      desc: 'Gestión de casas, reservas, huéspedes, pagos y reportes.',
+      accent: '#8FB8A2',
+    },
+    RECEPCIONISTA: {
+      label: 'Recepcionista',
+      desc: 'Reservas, calendario, huéspedes y registro de pagos.',
+      accent: '#A8C4D4',
+    },
+    USUARIO: {
+      label: 'Huésped',
+      desc: 'Consulta y seguimiento de tus reservas.',
+      accent: '#F6F3EC',
+    },
+  };
+
+  function finishLogin(token: string, user: any) {
+    localStorage.setItem('guamal_token', token);
+    localStorage.setItem('guamal_user', JSON.stringify(user));
+    if (['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(user.role)) {
+      window.location.href = '/admin';
+    } else {
+      window.location.href = '/';
+    }
+  }
+
   function initLoginForm() {
     const form = document.getElementById('standalone-login-form') as HTMLFormElement | null;
     const emailInput = document.getElementById('login-email') as HTMLInputElement | null;
     const passwordInput = document.getElementById('login-password') as HTMLInputElement | null;
     const errorBox = document.getElementById('login-error');
     const submitBtn = document.getElementById('login-submit-btn') as HTMLButtonElement | null;
+    const heading = document.getElementById('login-heading');
+    const subheading = document.getElementById('login-subheading');
+    const rolePanel = document.getElementById('role-picker-panel');
+    const roleOptions = document.getElementById('role-picker-options');
+    const backBtn = document.getElementById('role-picker-back');
 
-    if (!form || !emailInput || !passwordInput || !errorBox || !submitBtn) return;
+    if (!form || !emailInput || !passwordInput || !errorBox || !submitBtn || !rolePanel || !roleOptions) return;
+
+    let activeSelectionToken = '';
+
+    const showError = (msg: string) => {
+      errorBox.innerText = msg;
+      errorBox.classList.remove('hidden');
+    };
+
+    const showLoginStep = () => {
+      activeSelectionToken = '';
+      errorBox.classList.add('hidden');
+      rolePanel.classList.add('hidden');
+      form.classList.remove('hidden');
+      if (heading) heading.textContent = 'Ingresar';
+      if (subheading) subheading.textContent = 'Panel de administración y control de Villa MCJ';
+      submitBtn.disabled = false;
+      submitBtn.innerText = 'Acceder al panel';
+    };
+
+    const showRoleStep = (roles: string[], token: string, previewName: string) => {
+      activeSelectionToken = token;
+      errorBox.classList.add('hidden');
+      form.classList.add('hidden');
+      rolePanel.classList.remove('hidden');
+      if (heading) heading.textContent = 'Elige tu rol';
+      if (subheading) subheading.textContent = `Hola, ${previewName}. Selecciona con qué rol deseas ingresar.`;
+
+      roleOptions.innerHTML = '';
+      roles.forEach((role) => {
+        const info = ROLE_COPY[role] || { label: role, desc: '', accent: '#F6F3EC' };
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'btn-editorial w-full p-4 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 hover:border-[#D49A3A]/60 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-50';
+
+        const left = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'text-sm font-medium';
+        title.style.color = info.accent;
+        title.textContent = info.label;
+        const desc = document.createElement('div');
+        desc.className = 'text-xs text-[#F6F3EC]/60 mt-0.5 leading-snug';
+        desc.textContent = info.desc;
+        left.append(title, desc);
+
+        const arrow = document.createElement('span');
+        arrow.className = 'text-[#F6F3EC]/45 text-sm';
+        arrow.textContent = '→';
+
+        btn.append(left, arrow);
+        btn.addEventListener('click', async () => {
+          errorBox.classList.add('hidden');
+          const buttons = roleOptions.querySelectorAll('button');
+          buttons.forEach((b) => (b.disabled = true));
+          try {
+            const res = await fetch(`${API_URL}/auth/select-role`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role, selectionToken: activeSelectionToken }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+              showError(data.error || 'No se pudo seleccionar el rol.');
+              buttons.forEach((b) => (b.disabled = false));
+              return;
+            }
+            finishLogin(data.token, data.user);
+          } catch {
+            showError('Error de conexión con el servidor.');
+            buttons.forEach((b) => (b.disabled = false));
+          }
+        });
+
+        roleOptions.appendChild(btn);
+      });
+    };
+
+    if (backBtn) {
+      backBtn.onclick = showLoginStep;
+    }
 
     form.onsubmit = async (e) => {
       e.preventDefault();
@@ -98,24 +227,24 @@ import Footer from '../components/layout/Footer.astro';
         const data = await res.json();
 
         if (!res.ok || !data.success) {
-          errorBox.innerText = data.error || 'Credenciales inválidas. Verifica tu correo y contraseña.';
-          errorBox.classList.remove('hidden');
+          showError(data.error || 'Credenciales inválidas. Verifica tu correo y contraseña.');
           submitBtn.disabled = false;
           submitBtn.innerText = 'Acceder al panel';
           return;
         }
 
-        localStorage.setItem('guamal_token', data.token);
-        localStorage.setItem('guamal_user', JSON.stringify(data.user));
-
-        if (['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(data.user.role)) {
-          window.location.href = '/admin';
-        } else {
-          window.location.href = '/';
+        if (data.requiresRoleSelection && data.selectionToken && Array.isArray(data.availableRoles)) {
+          showRoleStep(
+            data.availableRoles,
+            data.selectionToken,
+            data.userPreview?.name || data.userPreview?.email || ''
+          );
+          return;
         }
+
+        finishLogin(data.token, data.user);
       } catch {
-        errorBox.innerText = 'Error de conexión con el servidor.';
-        errorBox.classList.remove('hidden');
+        showError('Error de conexión con el servidor.');
         submitBtn.disabled = false;
         submitBtn.innerText = 'Acceder al panel';
       }

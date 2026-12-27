@@ -1,10 +1,13 @@
 import { atom } from 'nanostores';
 
+export type UserRole = 'USUARIO' | 'RECEPCIONISTA' | 'ADMINISTRADOR' | 'SUPERADMIN';
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role: 'USUARIO' | 'RECEPCIONISTA' | 'ADMINISTRADOR' | 'SUPERADMIN';
+  role: UserRole;
+  availableRoles?: UserRole[];
 }
 
 export const isAuthModalOpen = atom<boolean>(false);

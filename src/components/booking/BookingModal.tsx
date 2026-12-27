@@ -1,33 +1,48 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '@nanostores/react';
 import { isBookingModalOpen } from '../../store/uiStore';
-import { reservationStore } from '../../store/reservationStore';
+import { reservationStore, clearBookingSelection } from '../../store/reservationStore';
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'framer-motion';
-import { X, ArrowLeft, CheckCircle2, MessageSquare } from 'lucide-react';
+import { X, ArrowLeft, CheckCircle2, MessageSquare, CreditCard, Clock, ExternalLink } from 'lucide-react';
 import { BookingSearch } from '../home/BookingSearch';
 import { CheckoutForm } from './CheckoutForm';
-import { findBookingBundles, type BookingBundle } from '../../utils/bookingEngine';
-import { MOCK_PROPERTIES } from '../../services/api';
+import { BookingSummary } from './BookingSummary';
+import { findBookingBundles, todayIsoLocal, type BookingBundle } from '../../utils/bookingEngine';
+import { api, MOCK_PROPERTIES } from '../../services/api';
 import { SITE } from '../../config/site';
 
 const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
+
+type ModalStep = 'SEARCH' | 'RESULTS' | 'CHECKOUT' | 'PAYMENT' | 'CONFIRMATION';
 
 export const BookingModal: React.FC = () => {
   const isOpen = useStore(isBookingModalOpen);
   const resState = useStore(reservationStore);
   const reduce = useReducedMotion();
 
-  const [step, setStep] = useState<'SEARCH' | 'RESULTS' | 'CHECKOUT' | 'CONFIRMATION'>('SEARCH');
+  const [step, setStep] = useState<ModalStep>('SEARCH');
   const [confirmedId, setConfirmedId] = useState('');
+  const [activeReservation, setActiveReservation] = useState<any | null>(null);
   const [bundles, setBundles] = useState<BookingBundle[]>([]);
+  const [paymentOption, setPaymentOption] = useState<'DEPOSIT' | 'FULL'>('DEPOSIT');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutResult, setCheckoutResult] = useState<any | null>(null);
+  const [paymentError, setPaymentError] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState<number>(0);
 
   const selectedCabin =
     MOCK_PROPERTIES.find((p) => p.id === resState.selectedPropertyId) || MOCK_PROPERTIES[0];
 
   useEffect(() => {
-    if (isOpen) {
-      setStep(resState.checkInDate && resState.checkOutDate ? 'CHECKOUT' : 'SEARCH');
-    }
+    if (!isOpen) return;
+    const today = todayIsoLocal();
+    const hasValidFutureDates =
+      Boolean(resState.checkInDate && resState.checkOutDate) &&
+      resState.checkInDate >= today &&
+      resState.checkOutDate > resState.checkInDate;
+    setStep(hasValidFutureDates ? 'CHECKOUT' : 'SEARCH');
+    setCheckoutResult(null);
+    setPaymentError('');
   }, [isOpen]);
 
   useEffect(() => {
@@ -39,6 +54,21 @@ export const BookingModal: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen]);
 
+  // Live 30-min hold countdown on PAYMENT step
+  useEffect(() => {
+    if (step !== 'PAYMENT' || !activeReservation?.expiresAt) return;
+    const updateTimer = () => {
+      const diff = Math.max(
+        0,
+        Math.floor((new Date(activeReservation.expiresAt).getTime() - Date.now()) / 1000)
+      );
+      setSecondsLeft(diff);
+    };
+    updateTimer();
+    const timer = setInterval(updateTimer, 1000);
+    return () => clearInterval(timer);
+  }, [step, activeReservation?.expiresAt]);
+
   const handleSearchComplete = async () => {
     const state = reservationStore.get();
     const guests = parseInt(state.guestsCount || '2', 10);
@@ -48,11 +78,39 @@ export const BookingModal: React.FC = () => {
   };
 
   const handleSelectBundle = (bundle: BookingBundle) => {
+    const ids = bundle.properties.map((p) => p.id);
     reservationStore.set({
       ...reservationStore.get(),
-      selectedPropertyId: bundle.type === 'SINGLE' ? bundle.properties[0].id : 'bundle',
+      selectedPropertyId: ids[0] || '',
+      selectedPropertyIds: ids.length > 1 ? JSON.stringify(ids) : '',
     });
     setStep('CHECKOUT');
+  };
+
+  const handleStartPayment = async () => {
+    if (!activeReservation?.id) return;
+    setCheckoutLoading(true);
+    setPaymentError('');
+    const result = await api.createCheckout(activeReservation.id, paymentOption);
+    setCheckoutLoading(false);
+
+    if (!result.success) {
+      setPaymentError(result.error || 'No se pudo iniciar el pago.');
+      return;
+    }
+
+    if (result.gateway === 'wompi' && result.checkoutUrl) {
+      window.location.href = result.checkoutUrl;
+      return;
+    }
+
+    setCheckoutResult(result);
+  };
+
+  const fmtCountdown = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
   const stepVariants = {
@@ -102,7 +160,6 @@ export const BookingModal: React.FC = () => {
                 <X size={18} />
               </button>
 
-              {/* Left photo stage */}
               <div className="hidden md:block md:w-2/5 relative bg-[#11221E] overflow-hidden">
                 <img
                   src={selectedCabin.imageUrl || '/hero-cabanas.jpg'}
@@ -126,7 +183,6 @@ export const BookingModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right dynamic flow with proper AnimatePresence mode="wait" */}
               <div className="w-full md:w-3/5 p-6 sm:p-10 bg-[#0A110F] flex flex-col min-h-[420px] overflow-y-auto overscroll-contain">
                 <AnimatePresence mode="wait">
                   {step === 'SEARCH' && (
@@ -223,17 +279,144 @@ export const BookingModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setStep('SEARCH')}
-                        className="inline-flex items-center gap-2 text-sm text-[#F6F3EC]/70 hover:text-[#F6F3EC] mb-6 w-fit cursor-pointer"
+                        className="inline-flex items-center gap-2 text-sm text-[#F6F3EC]/70 hover:text-[#F6F3EC] mb-4 w-fit cursor-pointer"
                       >
                         <ArrowLeft size={15} />
                         <span>Cambiar fechas</span>
                       </button>
+                      <BookingSummary compact={true} />
                       <CheckoutForm
-                        onSuccess={(resId) => {
-                          setConfirmedId(resId);
-                          setStep('CONFIRMATION');
+                        onSuccess={(code, reservation) => {
+                          setConfirmedId(code);
+                          setActiveReservation(reservation || null);
+                          clearBookingSelection();
+                          setStep(reservation?.id ? 'PAYMENT' : 'CONFIRMATION');
                         }}
                       />
+                    </motion.div>
+                  )}
+
+                  {step === 'PAYMENT' && activeReservation && (
+                    <motion.div
+                      key="payment"
+                      variants={stepVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      className="flex flex-col justify-center h-full space-y-5"
+                    >
+                      <div>
+                        <h2 className="font-display-serif text-3xl font-light text-[#F6F3EC]">
+                          Completa tu pago
+                        </h2>
+                        <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-[#F6F3EC]/70 tabular-nums">
+                          <span>Código: <strong className="text-[#F6F3EC]">{confirmedId}</strong></span>
+                          {activeReservation.expiresAt && (
+                            <span className="inline-flex items-center gap-1.5 text-[#D49A3A]">
+                              <Clock size={14} />
+                              Hold activo: {fmtCountdown(secondsLeft)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {!checkoutResult ? (
+                        <>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setPaymentOption('DEPOSIT')}
+                              className={`text-left p-4 rounded-2xl border transition-colors cursor-pointer ${
+                                paymentOption === 'DEPOSIT'
+                                  ? 'border-[#D49A3A] bg-[#D49A3A]/10'
+                                  : 'border-white/15 bg-white/[0.03] hover:border-white/30'
+                              }`}
+                            >
+                              <span className="block text-sm text-[#F6F3EC]/70">Anticipo para confirmar</span>
+                              <span className="block mt-1 font-display-serif text-2xl tabular-nums text-[#F6F3EC]">
+                                ${Number(activeReservation.depositRequired || 0).toLocaleString('es-CO')}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setPaymentOption('FULL')}
+                              className={`text-left p-4 rounded-2xl border transition-colors cursor-pointer ${
+                                paymentOption === 'FULL'
+                                  ? 'border-[#D49A3A] bg-[#D49A3A]/10'
+                                  : 'border-white/15 bg-white/[0.03] hover:border-white/30'
+                              }`}
+                            >
+                              <span className="block text-sm text-[#F6F3EC]/70">Pago total de la estadía</span>
+                              <span className="block mt-1 font-display-serif text-2xl tabular-nums text-[#F6F3EC]">
+                                ${Number(activeReservation.totalPrice || 0).toLocaleString('es-CO')}
+                              </span>
+                            </button>
+                          </div>
+
+                          {paymentError && (
+                            <div className="p-3.5 rounded-2xl bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-sm text-[#F6F3EC]">
+                              {paymentError}
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={checkoutLoading}
+                            onClick={handleStartPayment}
+                            className="btn-editorial w-full py-3.5 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] font-medium text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                          >
+                            <CreditCard size={16} />
+                            <span>{checkoutLoading ? 'Preparando pago...' : 'Continuar al pago'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setStep('CONFIRMATION')}
+                            className="w-full py-2 text-sm text-[#F6F3EC]/65 hover:text-[#F6F3EC] underline underline-offset-4 cursor-pointer"
+                          >
+                            Ver resumen y pagar después
+                          </button>
+                        </>
+                      ) : (
+                        <div className="space-y-4 p-5 rounded-2xl bg-white/[0.05] border border-white/12 text-sm">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-[#F6F3EC]/70">Referencia de pago</span>
+                            <strong className="tabular-nums text-[#D49A3A]">{checkoutResult.reference}</strong>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-[#F6F3EC]/70">Monto a transferir</span>
+                            <strong className="tabular-nums text-[#F6F3EC]">
+                              ${Number(checkoutResult.amount || 0).toLocaleString('es-CO')} COP
+                            </strong>
+                          </div>
+                          {checkoutResult.bankTransfer?.bancolombia && (
+                            <div className="pt-3 border-t border-white/10">
+                              <span className="text-xs text-[#F6F3EC]/55 block mb-1">Bancolombia</span>
+                              <p className="text-[#F6F3EC]/90 whitespace-pre-line">{checkoutResult.bankTransfer.bancolombia}</p>
+                            </div>
+                          )}
+                          {checkoutResult.bankTransfer?.nequiDaviplata && (
+                            <div className="pt-3 border-t border-white/10">
+                              <span className="text-xs text-[#F6F3EC]/55 block mb-1">Nequi / Daviplata</span>
+                              <p className="text-[#F6F3EC]/90 whitespace-pre-line">{checkoutResult.bankTransfer.nequiDaviplata}</p>
+                            </div>
+                          )}
+
+                          <a
+                            href={`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(
+                              `Hola, envío comprobante de pago de la reserva ${confirmedId} (Ref: ${checkoutResult.reference}, Monto: $${Number(checkoutResult.amount || 0).toLocaleString('es-CO')} COP).`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-editorial w-full py-3 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] font-medium text-sm flex items-center justify-center gap-2"
+                          >
+                            <MessageSquare size={15} />
+                            <span>Enviar comprobante por WhatsApp</span>
+                            <ExternalLink size={14} />
+                          </a>
+                        </div>
+                      )}
                     </motion.div>
                   )}
 
@@ -257,7 +440,10 @@ export const BookingModal: React.FC = () => {
                         <strong className="tabular-nums text-[#F6F3EC] font-medium">{confirmedId}</strong>
                       </p>
                       <p className="mt-4 text-sm text-[#F6F3EC]/65 max-w-sm leading-relaxed">
-                        Te enviaremos la confirmación y los datos para coordinar tu llegada a Villa MCJ.
+                        Puedes consultar tu estado, pagar o gestionar tu reserva en{' '}
+                        <a href={`/reservar/mi-reserva?code=${encodeURIComponent(confirmedId)}`} className="underline text-[#F6F3EC]">
+                          Mi reserva
+                        </a>.
                       </p>
                       <div className="mt-8 flex flex-col sm:flex-row gap-3 w-full max-w-sm">
                         <a

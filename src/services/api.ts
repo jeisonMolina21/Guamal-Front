@@ -3,6 +3,7 @@ export interface StaffUser {
   name: string;
   email: string;
   role: 'USUARIO' | 'RECEPCIONISTA' | 'ADMINISTRADOR' | 'SUPERADMIN';
+  availableRoles?: ('USUARIO' | 'RECEPCIONISTA' | 'ADMINISTRADOR' | 'SUPERADMIN')[];
   isActive: boolean;
   createdAt: string;
   lastLogin?: string;
@@ -136,9 +137,20 @@ export const MOCK_PROPERTIES: Property[] = [
   }
 ];
 
-export const API_URL = typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-  ? (import.meta.env.PUBLIC_API_URL || 'https://api-villamcj.markivo.site/api')
-  : 'http://localhost:3000/api';
+export const API_URL =
+  typeof window !== 'undefined' &&
+  !['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? import.meta.env.PUBLIC_API_URL || 'https://api-villamcj.markivo.site/api'
+    : 'http://localhost:3000/api';
+
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('guamal_token') : null;
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  };
+}
 
 function normalizeProperty(p: any): Property {
   return {
@@ -170,10 +182,11 @@ export const api = {
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           return data.map(normalizeProperty);
         }
       }
+      return [];
     } catch (e) {
       console.warn('Backend no disponible, usando casas predeterminadas.');
     }
@@ -187,15 +200,23 @@ export const api = {
         const data = await res.json();
         if (data) return normalizeProperty(data);
       }
+      if (res.status === 404) return undefined;
     } catch (e) {
       console.warn('Backend no disponible, buscando en datos locales.');
     }
-    const found = MOCK_PROPERTIES.find(p => p.id === id);
-    return found || MOCK_PROPERTIES[0];
+    return MOCK_PROPERTIES.find(p => p.id === id);
   },
 
   // --- RESERVATIONS ---
-  createReservation: async (data: any): Promise<{ success: boolean; reservationId?: string; reservationCode?: string; error?: string; code?: string }> => {
+  createReservation: async (data: any): Promise<{
+    success: boolean;
+    reservationId?: string;
+    reservationCode?: string;
+    assignedHouses?: string[];
+    reservation?: any;
+    error?: string;
+    code?: string;
+  }> => {
     try {
       const res = await fetch(`${API_URL}/reservations`, {
         method: 'POST',
@@ -216,6 +237,8 @@ export const api = {
         success: true,
         reservationId: resData.reservationId,
         reservationCode: resData.reservationCode,
+        assignedHouses: resData.assignedHouses,
+        reservation: resData.reservation,
       };
     } catch (e: any) {
       return {
@@ -228,7 +251,7 @@ export const api = {
 
   getReservations: async (): Promise<any[]> => {
     try {
-      const res = await fetch(`${API_URL}/reservations`);
+      const res = await fetch(`${API_URL}/reservations`, { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error(e);
@@ -236,11 +259,141 @@ export const api = {
     return [];
   },
 
+  getReservationByCode: async (identifier: string): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_URL}/reservations/${encodeURIComponent(identifier.trim())}`);
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.error('Error looking up reservation:', e);
+    }
+    return null;
+  },
+
+  cancelReservation: async (
+    id: string,
+    reason?: string,
+    guestEmail?: string
+  ): Promise<{ success: boolean; policy?: any; reservation?: any; error?: string }> => {
+    try {
+      const res = await fetch(`${API_URL}/reservations/${encodeURIComponent(id)}/cancel`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ reason, ...(guestEmail ? { guestEmail } : {}) }),
+      });
+      const json = await res.json();
+      if (!res.ok) return { success: false, error: json.error || 'No se pudo cancelar la reserva.' };
+      return { success: true, policy: json.policy, reservation: json.reservation };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
+  // --- AVAILABILITY BLOCKS ---
+  getBlocks: async (propertyId?: string): Promise<any[]> => {
+    try {
+      const qs = propertyId ? `?propertyId=${encodeURIComponent(propertyId)}` : '';
+      const res = await fetch(`${API_URL}/blocks${qs}`, { headers: authHeaders() });
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.error('Error fetching blocks:', e);
+    }
+    return [];
+  },
+
+  createBlock: async (data: {
+    propertyId: string;
+    startDate: string;
+    endDate: string;
+    type: 'MANTENIMIENTO' | 'BLOQUEO_ADMIN' | 'EVENTO';
+    reason?: string;
+  }): Promise<{ success: boolean; block?: any; error?: string }> => {
+    try {
+      const res = await fetch(`${API_URL}/blocks`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) return { success: false, error: json.error || 'Error al bloquear fechas' };
+      return { success: true, block: json };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
+  deleteBlock: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_URL}/blocks/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  getPaymentConfig: async (): Promise<{
+    gateway: 'wompi' | 'manual';
+    wompiEnv?: string | null;
+    publicKey?: string | null;
+    bankTransfer?: { bancolombia?: string | null; nequiDaviplata?: string | null };
+  }> => {
+    try {
+      const res = await fetch(`${API_URL}/payments/config`);
+      if (res.ok) return await res.json();
+    } catch {
+      // ignore offline
+    }
+    return { gateway: 'manual', bankTransfer: {} };
+  },
+
+  createCheckout: async (
+    reservationId: string,
+    paymentOption: 'DEPOSIT' | 'FULL' = 'DEPOSIT'
+  ): Promise<{
+    success: boolean;
+    gateway?: 'wompi' | 'manual';
+    checkoutUrl?: string;
+    reference?: string;
+    amount?: number;
+    bankTransfer?: { bancolombia?: string | null; nequiDaviplata?: string | null };
+    error?: string;
+  }> => {
+    try {
+      const res = await fetch(`${API_URL}/payments/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reservationId, paymentOption }),
+      });
+      const json = await res.json();
+      if (!res.ok) return { success: false, error: json.error || 'No se pudo iniciar el pago.' };
+      return json;
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
+  refundPayment: async (id: string, reason?: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch(`${API_URL}/payments/${encodeURIComponent(id)}/refund`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ reason }),
+      });
+      const json = await res.json();
+      if (!res.ok) return { success: false, error: json.error || 'No se pudo reembolsar el pago.' };
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
   updateReservationStatus: async (id: string, status: string, notes?: string): Promise<boolean> => {
     try {
       const res = await fetch(`${API_URL}/reservations/${id}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ status, notes })
       });
       return res.ok;
@@ -267,7 +420,7 @@ export const api = {
 
   getInquiries: async (): Promise<Inquiry[]> => {
     try {
-      const res = await fetch(`${API_URL}/inquiries`);
+      const res = await fetch(`${API_URL}/inquiries`, { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error(e);
@@ -279,7 +432,7 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/inquiries/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ status, notes })
       });
       return res.ok;
@@ -299,7 +452,7 @@ export const api = {
     }
     return {
       whatsapp_number: '+57 300 123 4567',
-      whatsapp_welcome_msg: 'Hola, quisiera asesoría para reservar en Guamal Mini Barrio.',
+      whatsapp_welcome_msg: 'Hola, quisiera asesoría para reservar en Villa MCJ.',
       min_deposit_percentage: '50',
       check_in_time: '15:00',
       check_out_time: '13:00',
@@ -309,7 +462,7 @@ export const api = {
 
   getAllSettings: async (): Promise<SystemSetting[]> => {
     try {
-      const res = await fetch(`${API_URL}/settings/`);
+      const res = await fetch(`${API_URL}/settings/`, { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error(e);
@@ -321,7 +474,7 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/settings/${encodeURIComponent(key)}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ value })
       });
       return res.ok;
@@ -334,7 +487,9 @@ export const api = {
   // --- PACKAGES & PROMOTIONS ---
   getPackages: async (all: boolean = false): Promise<Package[]> => {
     try {
-      const res = await fetch(`${API_URL}/packages${all ? '?all=true' : ''}`);
+      const res = await fetch(`${API_URL}/packages${all ? '?all=true' : ''}`, {
+        headers: all ? authHeaders() : undefined,
+      });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error(e);
@@ -342,11 +497,26 @@ export const api = {
     return [];
   },
 
+  createPackage: async (data: Partial<Package>): Promise<{ success: boolean; package?: Package; error?: string }> => {
+    try {
+      const res = await fetch(`${API_URL}/packages`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(data)
+      });
+      const json = await res.json();
+      if (!res.ok) return { success: false, error: json.error || 'Error al crear el paquete' };
+      return { success: true, package: json };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
   updatePackage: async (id: string, data: Partial<Package>): Promise<boolean> => {
     try {
       const res = await fetch(`${API_URL}/packages/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(data)
       });
       return res.ok;
@@ -359,13 +529,14 @@ export const api = {
   // --- PROPERTIES (ADMIN & MANAGEMENT) ---
   getAllProperties: async (): Promise<Property[]> => {
     try {
-      const res = await fetch(`${API_URL}/properties?all=true`);
+      const res = await fetch(`${API_URL}/properties?all=true`, { headers: authHeaders() });
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           return data.map(normalizeProperty);
         }
       }
+      return [];
     } catch (e) {
       console.warn('Error fetching all properties:', e);
     }
@@ -376,7 +547,7 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/properties`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(data)
       });
       if (res.ok) {
@@ -394,7 +565,7 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/properties/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(data)
       });
       return res.ok;
@@ -407,7 +578,8 @@ export const api = {
   deleteProperty: async (id: string): Promise<boolean> => {
     try {
       const res = await fetch(`${API_URL}/properties/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: authHeaders(),
       });
       return res.ok;
     } catch (e) {
@@ -427,7 +599,7 @@ export const api = {
 
       const res = await fetch(`${API_URL}/upload`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           filename: file.name,
           data: base64,
@@ -448,7 +620,7 @@ export const api = {
   // --- GUESTS ---
   getGuests: async (): Promise<any[]> => {
     try {
-      const res = await fetch(`${API_URL}/guests`);
+      const res = await fetch(`${API_URL}/guests`, { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error(e);
@@ -460,7 +632,7 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/guests`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(data)
       });
       if (res.ok) {
@@ -478,7 +650,7 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/guests/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(data)
       });
       return res.ok;
@@ -491,7 +663,8 @@ export const api = {
   deleteGuest: async (id: string): Promise<boolean> => {
     try {
       const res = await fetch(`${API_URL}/guests/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: authHeaders(),
       });
       return res.ok;
     } catch (e) {
@@ -503,7 +676,7 @@ export const api = {
   // --- PAYMENTS ---
   getPayments: async (): Promise<any[]> => {
     try {
-      const res = await fetch(`${API_URL}/payments`);
+      const res = await fetch(`${API_URL}/payments`, { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error('Error fetching payments:', e);
@@ -511,17 +684,21 @@ export const api = {
     return [];
   },
 
-  createPayment: async (data: any): Promise<boolean> => {
+  createPayment: async (data: any): Promise<{ success: boolean; payment?: any; error?: string }> => {
     try {
       const res = await fetch(`${API_URL}/payments`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(data)
       });
-      return res.ok;
-    } catch (e) {
+      const json = await res.json();
+      if (!res.ok) {
+        return { success: false, error: json.error || 'Error al registrar el pago' };
+      }
+      return { success: true, payment: json };
+    } catch (e: any) {
       console.error('Error creating payment:', e);
-      return false;
+      return { success: false, error: e?.message || 'Error de conexión' };
     }
   },
 
@@ -529,7 +706,7 @@ export const api = {
     try {
       const res = await fetch(`${API_URL}/payments/${id}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ status })
       });
       return res.ok;
@@ -542,7 +719,7 @@ export const api = {
   // --- ADMIN DASHBOARD ---
   getDashboardStats: async (): Promise<any> => {
     try {
-      const res = await fetch(`${API_URL}/admin/dashboard`);
+      const res = await fetch(`${API_URL}/admin/dashboard`, { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error(e);
@@ -562,16 +739,34 @@ export const api = {
     };
   },
 
+  // --- AUTH ---
+  selectRole: async (
+    role: string,
+    selectionToken?: string
+  ): Promise<{ success: boolean; token?: string; user?: any; error?: string }> => {
+    try {
+      const headers: Record<string, string> = selectionToken
+        ? { 'Content-Type': 'application/json' }
+        : authHeaders();
+      const res = await fetch(`${API_URL}/auth/select-role`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(selectionToken ? { role, selectionToken } : { role }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        return { success: false, error: json.error || 'No se pudo seleccionar el rol.' };
+      }
+      return { success: true, token: json.token, user: json.user };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
   // --- STAFF & USER MANAGEMENT ---
   getUsers: async (): Promise<StaffUser[]> => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('guamal_token') : null;
-      const res = await fetch(`${API_URL}/users`, {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        }
-      });
+      const res = await fetch(`${API_URL}/users`, { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch (e) {
       console.error('Error fetching users:', e);
@@ -579,16 +774,18 @@ export const api = {
     return [];
   },
 
-  createUser: async (data: { name: string; email: string; password: string; role: string }): Promise<{ success: boolean; user?: StaffUser; error?: string }> => {
+  createUser: async (data: {
+    name: string;
+    email: string;
+    password: string;
+    role?: string;
+    availableRoles?: string[];
+  }): Promise<{ success: boolean; user?: StaffUser; error?: string }> => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('guamal_token') : null;
       const res = await fetch(`${API_URL}/users`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify(data)
+        headers: authHeaders(),
+        body: JSON.stringify(data),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -601,16 +798,42 @@ export const api = {
     }
   },
 
-  updateUserRole: async (id: string, role: string): Promise<{ success: boolean; error?: string }> => {
+  updateUser: async (
+    id: string,
+    data: {
+      name?: string;
+      email?: string;
+      password?: string;
+      role?: string;
+      availableRoles?: string[];
+    }
+  ): Promise<{ success: boolean; user?: StaffUser; error?: string }> => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('guamal_token') : null;
-      const res = await fetch(`${API_URL}/users/${id}/role`, {
+      const res = await fetch(`${API_URL}/users/${encodeURIComponent(id)}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ role })
+        headers: authHeaders(),
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return { success: false, error: json.error || 'Error al actualizar usuario' };
+      }
+      return { success: true, user: json.user };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
+  updateUserRole: async (
+    id: string,
+    role: string,
+    availableRoles?: string[]
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch(`${API_URL}/users/${encodeURIComponent(id)}/role`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ role, ...(availableRoles ? { availableRoles } : {}) }),
       });
       const json = await res.json();
       if (!res.ok) return { success: false, error: json.error || 'Error al actualizar rol' };
@@ -623,14 +846,10 @@ export const api = {
 
   updateUserStatus: async (id: string, isActive: boolean): Promise<{ success: boolean; error?: string }> => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('guamal_token') : null;
-      const res = await fetch(`${API_URL}/users/${id}/status`, {
+      const res = await fetch(`${API_URL}/users/${encodeURIComponent(id)}/status`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ isActive })
+        headers: authHeaders(),
+        body: JSON.stringify({ isActive }),
       });
       const json = await res.json();
       if (!res.ok) return { success: false, error: json.error || 'Error al cambiar estado' };
@@ -643,13 +862,9 @@ export const api = {
 
   deleteUser: async (id: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('guamal_token') : null;
-      const res = await fetch(`${API_URL}/users/${id}`, {
+      const res = await fetch(`${API_URL}/users/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        }
+        headers: authHeaders(),
       });
       const json = await res.json();
       if (!res.ok) return { success: false, error: json.error || 'Error al eliminar usuario' };

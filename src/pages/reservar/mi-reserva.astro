@@ -1,0 +1,150 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { Navbar } from '../../components/layout/Navbar';
+import Footer from '../../components/layout/Footer.astro';
+---
+
+<BaseLayout title="Mi reserva">
+  <Navbar client:load tone="dark" />
+
+  <main class="flex-grow pt-32 pb-28 px-6 bg-[#0A110F] text-[#F6F3EC] min-h-[100svh]">
+    <div class="max-w-2xl mx-auto">
+      <h1 class="font-display-serif text-[clamp(2.5rem,5.5vw,4.2rem)] font-light tracking-[-0.03em]">
+        Mi reserva
+      </h1>
+      <p class="mt-3 text-base text-[#F6F3EC]/70">
+        Ingresa tu código de reserva (ej. VMCJ-8F3K2A) para ver estado, completar pago o solicitar cancelación.
+      </p>
+
+      <form id="lookup-form" class="mt-8 flex flex-col sm:flex-row gap-3">
+        <input
+          id="lookup-code"
+          type="text"
+          required
+          placeholder="VMCJ-XXXXXX"
+          class="flex-1 bg-white/[0.06] border border-white/15 rounded-full px-5 py-3.5 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:outline-none focus:border-[#D49A3A] uppercase tabular-nums"
+        />
+        <button
+          type="submit"
+          class="btn-editorial rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] px-7 py-3.5 text-sm font-medium cursor-pointer shrink-0"
+        >
+          Consultar
+        </button>
+      </form>
+
+      <div id="lookup-error" class="hidden mt-6 p-4 rounded-2xl bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-sm text-[#F6F3EC]"></div>
+      <div id="lookup-result" class="hidden mt-8 p-6 sm:p-8 rounded-3xl bg-white/[0.04] border border-white/12 space-y-5"></div>
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>
+
+<script>
+  import { api } from '../../services/api';
+
+  function formatCop(value: number) {
+    return `$${Number(value || 0).toLocaleString('es-CO')} COP`;
+  }
+
+  function initLookup() {
+    const form = document.getElementById('lookup-form') as HTMLFormElement | null;
+    const input = document.getElementById('lookup-code') as HTMLInputElement | null;
+    const errBox = document.getElementById('lookup-error');
+    const resultBox = document.getElementById('lookup-result');
+    if (!form || !input || !errBox || !resultBox) return;
+
+    const renderReservation = (r: any) => {
+      errBox.classList.add('hidden');
+      const canPay = r.status === 'PENDIENTE' && Number(r.balanceDue || 0) > 0;
+      const canCancel = r.status === 'PENDIENTE' || r.status === 'CONFIRMADA';
+      resultBox.innerHTML = `
+        <div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-white/12 pb-4">
+          <div>
+            <p class="text-sm text-[#F6F3EC]/60">Código</p>
+            <h2 class="font-display-serif text-3xl font-light tabular-nums">${r.reservationCode || r.id}</h2>
+          </div>
+          <span class="px-3.5 py-1 rounded-full text-xs font-medium border border-white/20 text-[#D49A3A]">${r.status}</span>
+        </div>
+        <dl class="grid grid-cols-2 gap-4 text-sm tabular-nums">
+          <div><dt class="text-[#F6F3EC]/55">Cabaña</dt><dd class="mt-0.5">${r.property?.name || 'Villa MCJ'}</dd></div>
+          <div><dt class="text-[#F6F3EC]/55">Huéspedes</dt><dd class="mt-0.5">${r.guestsCount} personas</dd></div>
+          <div><dt class="text-[#F6F3EC]/55">Llegada</dt><dd class="mt-0.5">${r.checkIn}</dd></div>
+          <div><dt class="text-[#F6F3EC]/55">Salida</dt><dd class="mt-0.5">${r.checkOut}</dd></div>
+          <div><dt class="text-[#F6F3EC]/55">Total</dt><dd class="mt-0.5 font-medium">${formatCop(r.totalPrice)}</dd></div>
+          <div><dt class="text-[#F6F3EC]/55">Saldo pendiente</dt><dd class="mt-0.5 text-[#D49A3A] font-medium">${formatCop(r.balanceDue)}</dd></div>
+        </dl>
+        <div class="flex flex-wrap gap-3 pt-2">
+          ${canPay ? `<button id="pay-deposit-btn" class="btn-editorial rounded-full bg-[#F6F3EC] text-[#11221E] px-6 py-3 text-sm font-medium cursor-pointer">Pagar anticipo (${formatCop(r.depositRequired)})</button>` : ''}
+          ${canCancel ? `<button id="cancel-res-btn" class="btn-editorial rounded-full border border-white/25 text-[#F6F3EC]/85 hover:bg-white/10 px-6 py-3 text-sm cursor-pointer">Cancelar reserva</button>` : ''}
+        </div>
+        <div id="action-feedback" class="hidden p-4 rounded-2xl bg-white/[0.06] border border-white/12 text-sm"></div>
+      `;
+      resultBox.classList.remove('hidden');
+
+      document.getElementById('pay-deposit-btn')?.addEventListener('click', async () => {
+        const fb = document.getElementById('action-feedback');
+        const out = await api.createCheckout(r.id, 'DEPOSIT');
+        if (!out.success) {
+          if (fb) {
+            fb.textContent = out.error || 'No se pudo iniciar el pago.';
+            fb.classList.remove('hidden');
+          }
+          return;
+        }
+        if (out.gateway === 'wompi' && out.checkoutUrl) {
+          window.location.href = out.checkoutUrl;
+          return;
+        }
+        if (fb) {
+          fb.innerHTML = `Referencia: <strong>${out.reference}</strong> · Monto: <strong>${formatCop(out.amount || 0)}</strong><br/>${out.bankTransfer?.bancolombia || ''}<br/>${out.bankTransfer?.nequiDaviplata || ''}`;
+          fb.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('cancel-res-btn')?.addEventListener('click', async () => {
+        const email = prompt('Por seguridad, escribe el correo electrónico registrado en esta reserva:');
+        if (!email) return;
+        const out = await api.cancelReservation(r.id, 'Cancelada desde Mi reserva', email.trim());
+        const fb = document.getElementById('action-feedback');
+        if (out.success && out.reservation) {
+          renderReservation(out.reservation);
+          const nextFb = document.getElementById('action-feedback');
+          if (nextFb && out.policy) {
+            nextFb.textContent = `${out.policy.policyLabel} Reembolso estimado: ${formatCop(out.policy.refundAmount)}.`;
+            nextFb.classList.remove('hidden');
+          }
+        } else if (fb) {
+          fb.textContent = out.error || 'No se pudo cancelar.';
+          fb.classList.remove('hidden');
+        }
+      });
+    };
+
+    const runSearch = async (code: string) => {
+      if (!code) return;
+      const data = await api.getReservationByCode(code);
+      if (!data) {
+        resultBox.classList.add('hidden');
+        errBox.textContent = 'No encontramos ninguna reserva con ese código.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      renderReservation(data);
+    };
+
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      runSearch(input.value.trim().toUpperCase());
+    };
+
+    const initial = new URLSearchParams(window.location.search).get('code');
+    if (initial) {
+      input.value = initial.toUpperCase();
+      runSearch(initial.toUpperCase());
+    }
+  }
+
+  initLookup();
+  document.addEventListener('astro:page-load', initLookup);
+</script>

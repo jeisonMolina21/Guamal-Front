@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Settings, Phone, MessageSquare, Clock, MapPin, CreditCard, Tag, Plus, Check, Save, AlertCircle } from 'lucide-react';
-import { api, API_URL, type SystemSetting, type Package } from '../../services/api';
+import { api, type SystemSetting, type Package } from '../../services/api';
 import './SettingsPanel.css';
 
 export const SettingsPanel: React.FC = () => {
@@ -46,13 +46,19 @@ export const SettingsPanel: React.FC = () => {
     setSettings(prev => prev.map(s => s.key === key ? { ...s, value } : s));
   };
 
+  const [pkgError, setPkgError] = useState<string | null>(null);
+  const [settingError, setSettingError] = useState<string | null>(null);
+
   const handleSaveSetting = async (key: string, value: string) => {
     setSavingKey(key);
+    setSettingError(null);
     const ok = await api.updateSetting(key, value);
     setSavingKey(null);
     if (ok) {
       setSavedSuccess(key);
       setTimeout(() => setSavedSuccess(null), 3000);
+    } else {
+      setSettingError(`No se pudo guardar "${key}". Verifica la conexión.`);
     }
   };
 
@@ -61,24 +67,21 @@ export const SettingsPanel: React.FC = () => {
     const ok = await api.updatePackage(pkg.id, { isActive: updated });
     if (ok) {
       setPackages(prev => prev.map(p => p.id === pkg.id ? { ...p, isActive: updated } : p));
+    } else {
+      setPkgError(`No se pudo actualizar el paquete "${pkg.title}".`);
     }
   };
 
   const handleCreatePackage = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const res = await fetch(`${API_URL}/packages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newPkg)
-      });
-      if (res.ok) {
-        setShowNewPkgModal(false);
-        setNewPkg({ title: '', slug: '', description: '', discountPercentage: 10, minNights: 2, minGuests: 2 });
-        loadAll();
-      }
-    } catch (e) {
-      console.error(e);
+    setPkgError(null);
+    const result = await api.createPackage(newPkg);
+    if (result.success) {
+      setShowNewPkgModal(false);
+      setNewPkg({ title: '', slug: '', description: '', discountPercentage: 10, minNights: 2, minGuests: 2 });
+      loadAll();
+    } else {
+      setPkgError(result.error || 'No se pudo crear el paquete.');
     }
   };
 
@@ -117,6 +120,17 @@ export const SettingsPanel: React.FC = () => {
           Paquetes y Ofertas ({packages.length})
         </button>
       </div>
+
+      {settingError && (
+        <div className="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
+          {settingError}
+        </div>
+      )}
+      {pkgError && (
+        <div className="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
+          {pkgError}
+        </div>
+      )}
 
       {activeTab === 'settings' ? (
         /* TAB 1: SYSTEM SETTINGS */
@@ -176,7 +190,7 @@ export const SettingsPanel: React.FC = () => {
                 </span>
 
                 <button
-                  onClick={() => saveSetting(setting.key, setting.value)}
+                  onClick={() => handleSaveSetting(setting.key, setting.value)}
                   disabled={savingKey === setting.key}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                     savedSuccess === setting.key
@@ -230,7 +244,7 @@ export const SettingsPanel: React.FC = () => {
                       {pkg.discountPercentage}% Descuento
                     </span>
                     <button
-                      onClick={() => togglePackageActive(pkg)}
+                      onClick={() => handleTogglePackage(pkg)}
                       className={`text-xs font-bold px-3 py-1 rounded-full transition-colors cursor-pointer ${
                         pkg.isActive 
                           ? 'bg-green-100 text-green-800 hover:bg-green-200' 

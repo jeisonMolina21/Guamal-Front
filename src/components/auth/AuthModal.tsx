@@ -1,9 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '@nanostores/react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { isAuthModalOpen, setAuthSession, currentUser, clearAuthSession } from '../../store/authStore';
-import { Lock, Mail, X, LogIn, AlertCircle, Eye, EyeOff } from 'lucide-react';
-import { API_URL } from '../../services/api';
+import { isAuthModalOpen, setAuthSession, currentUser, clearAuthSession, type UserRole } from '../../store/authStore';
+import { Lock, Mail, X, LogIn, AlertCircle, Eye, EyeOff, ShieldAlert, Shield, Users, ArrowLeft, ChevronRight } from 'lucide-react';
+import { API_URL, api } from '../../services/api';
+
+const ROLE_META: Record<UserRole, { label: string; desc: string; icon: React.ReactNode }> = {
+  SUPERADMIN: {
+    label: 'Superadmin',
+    desc: 'Control total del sistema, usuarios, tarifas y configuración.',
+    icon: <ShieldAlert size={18} className="text-[#D49A3A]" />,
+  },
+  ADMINISTRADOR: {
+    label: 'Administrador',
+    desc: 'Gestión de casas, reservas, huéspedes, pagos y reportes.',
+    icon: <Shield size={18} className="text-[#8FB8A2]" />,
+  },
+  RECEPCIONISTA: {
+    label: 'Recepcionista',
+    desc: 'Reservas, calendario, huéspedes y registro de pagos.',
+    icon: <Users size={18} className="text-[#A8C4D4]" />,
+  },
+  USUARIO: {
+    label: 'Huésped',
+    desc: 'Consulta y seguimiento de tus reservas.',
+    icon: <Users size={18} className="text-[#F6F3EC]/70" />,
+  },
+};
 
 export const AuthModal: React.FC = () => {
   const isOpen = useStore(isAuthModalOpen);
@@ -16,6 +39,11 @@ export const AuthModal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // Role selection step (when profile has multiple availableRoles)
+  const [selectionToken, setSelectionToken] = useState<string | null>(null);
+  const [availableRoles, setAvailableRoles] = useState<UserRole[]>([]);
+  const [previewName, setPreviewName] = useState('');
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -25,9 +53,27 @@ export const AuthModal: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen]);
 
+  const resetRoleSelection = () => {
+    setSelectionToken(null);
+    setAvailableRoles([]);
+    setPreviewName('');
+    setError('');
+  };
+
   const handleClose = () => {
     isAuthModalOpen.set(false);
-    setError('');
+    resetRoleSelection();
+  };
+
+  const finishSession = (token: string, loggedUser: any) => {
+    setAuthSession(token, loggedUser);
+    isAuthModalOpen.set(false);
+    resetRoleSelection();
+    if (['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(loggedUser.role)) {
+      window.location.href = '/admin';
+    } else {
+      window.location.reload();
+    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -50,19 +96,32 @@ export const AuthModal: React.FC = () => {
         return;
       }
 
-      setAuthSession(data.token, data.user);
-      setLoading(false);
-      isAuthModalOpen.set(false);
-
-      if (['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(data.user.role)) {
-        window.location.href = '/admin';
-      } else {
-        window.location.reload();
+      if (data.requiresRoleSelection && data.selectionToken && Array.isArray(data.availableRoles)) {
+        setSelectionToken(data.selectionToken);
+        setAvailableRoles(data.availableRoles);
+        setPreviewName(data.userPreview?.name || data.userPreview?.email || '');
+        setLoading(false);
+        return;
       }
+
+      finishSession(data.token, data.user);
     } catch {
       setError('No fue posible conectar con el servidor de autenticación.');
       setLoading(false);
     }
+  };
+
+  const handleSelectRole = async (role: UserRole) => {
+    if (!selectionToken) return;
+    setLoading(true);
+    setError('');
+    const res = await api.selectRole(role, selectionToken);
+    if (!res.success || !res.token || !res.user) {
+      setError(res.error || 'No se pudo iniciar sesión con ese rol.');
+      setLoading(false);
+      return;
+    }
+    finishSession(res.token, res.user);
   };
 
   return (
@@ -91,10 +150,12 @@ export const AuthModal: React.FC = () => {
             <div className="p-7 pb-5 border-b border-white/12 flex items-start justify-between gap-4">
               <div>
                 <h2 className="font-display-serif text-3xl font-light text-[#F6F3EC]">
-                  Ingresar
+                  {selectionToken ? 'Elige tu rol' : 'Ingresar'}
                 </h2>
                 <p className="mt-1 text-sm text-[#F6F3EC]/65">
-                  Acceso al panel de gestión de Villa MCJ
+                  {selectionToken
+                    ? `Hola, ${previewName}. Selecciona con qué rol deseas ingresar.`
+                    : 'Acceso al panel de gestión de Villa MCJ'}
                 </p>
               </div>
               <button
@@ -108,11 +169,14 @@ export const AuthModal: React.FC = () => {
             </div>
 
             <div className="p-7">
-              {user ? (
+              {user && !selectionToken ? (
                 <div className="text-center space-y-5">
                   <div>
                     <h3 className="font-display-serif text-2xl font-light">{user.name}</h3>
                     <p className="text-sm text-[#F6F3EC]/65">{user.email}</p>
+                    <p className="mt-2 text-xs uppercase tracking-[0.14em] text-[#D49A3A]">
+                      Sesión activa: {ROLE_META[user.role]?.label || user.role}
+                    </p>
                   </div>
                   <div className="flex flex-col gap-3">
                     {['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(user.role) && (
@@ -131,6 +195,47 @@ export const AuthModal: React.FC = () => {
                       Cerrar sesión
                     </button>
                   </div>
+                </div>
+              ) : selectionToken ? (
+                <div className="space-y-3">
+                  {error && (
+                    <div className="p-3.5 rounded-2xl bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-[#F6F3EC] text-sm flex items-start gap-2.5">
+                      <AlertCircle size={16} className="shrink-0 mt-0.5 text-[#D49A3A]" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  {availableRoles.map((role) => {
+                    const meta = ROLE_META[role] || ROLE_META.USUARIO;
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleSelectRole(role)}
+                        className="btn-editorial w-full p-4 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 hover:border-[#D49A3A]/60 text-left flex items-center gap-3.5 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <div className="w-10 h-10 rounded-full bg-white/[0.06] flex items-center justify-center shrink-0">
+                          {meta.icon}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium text-[#F6F3EC]">{meta.label}</div>
+                          <div className="text-xs text-[#F6F3EC]/60 leading-snug">{meta.desc}</div>
+                        </div>
+                        <ChevronRight size={16} className="text-[#F6F3EC]/45 shrink-0" />
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={resetRoleSelection}
+                    className="btn-editorial w-full mt-2 py-2.5 rounded-full text-sm text-[#F6F3EC]/65 hover:text-[#F6F3EC] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Usar otra cuenta</span>
+                  </button>
                 </div>
               ) : (
                 <form onSubmit={handleLogin} className="space-y-4">

@@ -24,10 +24,19 @@ const currentPath = Astro.url.pathname;
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap" rel="stylesheet">
     <script is:inline>
       try {
-        if (!localStorage.getItem('guamal_token')) {
+        const token = localStorage.getItem('guamal_token');
+        const rawUser = localStorage.getItem('guamal_user');
+        if (!token || !rawUser) {
           location.replace('/login');
+        } else {
+          const u = JSON.parse(rawUser);
+          if (!['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(u.role)) {
+            location.replace('/');
+          }
         }
-      } catch (e) {}
+      } catch (e) {
+        location.replace('/login');
+      }
     </script>
     <ClientRouter />
   </head>
@@ -58,7 +67,7 @@ const currentPath = Astro.url.pathname;
           <p class="text-[10px] text-white/40 uppercase tracking-widest font-bold">Gestión</p>
         </div>
         
-        <a href="/admin/casas" class={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors ${currentPath === '/admin/casas' ? 'bg-white/10 text-white font-medium' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
+        <a href="/admin/casas" data-admin-only="true" class={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors ${currentPath === '/admin/casas' ? 'bg-white/10 text-white font-medium' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
           <Home size={20} />
           Casas
         </a>
@@ -75,7 +84,7 @@ const currentPath = Astro.url.pathname;
           <p class="text-[10px] text-white/40 uppercase tracking-widest font-bold">Sistema</p>
         </div>
 
-        <a href="/admin/usuarios" class={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors ${currentPath === '/admin/usuarios' ? 'bg-white/10 text-white font-medium' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
+        <a href="/admin/usuarios" data-admin-only="true" class={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors ${currentPath === '/admin/usuarios' ? 'bg-white/10 text-white font-medium' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
           <Users size={20} />
           Usuarios y Equipo
         </a>
@@ -83,13 +92,22 @@ const currentPath = Astro.url.pathname;
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
           Reportes
         </a>
-        <a href="/admin/configuracion" class={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors ${currentPath === '/admin/configuracion' ? 'bg-white/10 text-white font-medium' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
+        <a href="/admin/configuracion" data-admin-only="true" class={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors ${currentPath === '/admin/configuracion' ? 'bg-white/10 text-white font-medium' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
           <Settings size={20} />
           Configuración
         </a>
       </nav>
 
       <div class="p-4 border-t border-white/10">
+        <div id="role-switcher-box" class="hidden mb-3">
+          <label for="admin-role-switcher" class="block text-[10px] text-white/50 uppercase tracking-widest font-semibold mb-1.5 px-1">
+            Cambiar rol activo
+          </label>
+          <select
+            id="admin-role-switcher"
+            class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-green-300 cursor-pointer"
+          ></select>
+        </div>
         <a href="/" class="flex items-center gap-3 px-4 py-3 rounded-xl text-white/70 hover:bg-white/5 hover:text-white transition-colors">
           <Home size={20} />
           Ver Sitio Público
@@ -130,7 +148,8 @@ const currentPath = Astro.url.pathname;
             </p>
           </div>
         </div>
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3">
+          <span id="admin-role-pill" class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold uppercase tracking-wide"></span>
           <div id="admin-avatar" class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center text-sm font-semibold text-gray-600"></div>
         </div>
       </header>
@@ -139,20 +158,119 @@ const currentPath = Astro.url.pathname;
     </main>
 
     <script>
+      import { API_URL } from '../services/api';
+
+      const ROLE_LABELS: Record<string, string> = {
+        SUPERADMIN: 'Superadmin',
+        ADMINISTRADOR: 'Administrador',
+        RECEPCIONISTA: 'Recepcionista',
+        USUARIO: 'Huésped',
+      };
+
+      function applyRoleUI(user: any) {
+        const nameEl = document.getElementById('admin-user-name');
+        const avatarEl = document.getElementById('admin-avatar');
+        const rolePill = document.getElementById('admin-role-pill');
+        const switcherBox = document.getElementById('role-switcher-box');
+        const switcher = document.getElementById('admin-role-switcher') as HTMLSelectElement | null;
+
+        const display = user?.name || user?.email || 'Administrador';
+        if (nameEl) nameEl.textContent = display;
+        if (avatarEl) avatarEl.textContent = (display[0] || 'A').toUpperCase();
+        if (rolePill && user?.role) {
+          rolePill.textContent = ROLE_LABELS[user.role] || user.role;
+        }
+
+        const isAdmin = user?.role === 'SUPERADMIN' || user?.role === 'ADMINISTRADOR';
+        document.querySelectorAll<HTMLElement>('[data-admin-only="true"]').forEach((el) => {
+          el.classList.toggle('hidden', !isAdmin);
+        });
+
+        const roles: string[] = Array.isArray(user?.availableRoles) ? user.availableRoles : [];
+        if (switcherBox && switcher) {
+          if (roles.length > 1) {
+            switcherBox.classList.remove('hidden');
+            switcher.innerHTML = '';
+            roles.forEach((r) => {
+              const opt = document.createElement('option');
+              opt.value = r;
+              opt.textContent = ROLE_LABELS[r] || r;
+              opt.className = 'text-gray-900';
+              if (r === user.role) opt.selected = true;
+              switcher.appendChild(opt);
+            });
+            if (!switcher.dataset.bound) {
+              switcher.dataset.bound = '1';
+              switcher.addEventListener('change', async () => {
+                const nextRole = switcher.value;
+                const token = localStorage.getItem('guamal_token');
+                if (!token) return;
+                switcher.disabled = true;
+                try {
+                  const res = await fetch(`${API_URL}/auth/select-role`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({ role: nextRole }),
+                  });
+                  const data = await res.json();
+                  if (res.ok && data.success && data.token && data.user) {
+                    localStorage.setItem('guamal_token', data.token);
+                    localStorage.setItem('guamal_user', JSON.stringify(data.user));
+                    window.location.href = '/admin';
+                    return;
+                  }
+                } catch {}
+                switcher.disabled = false;
+                applyRoleUI(user);
+              });
+            }
+          } else {
+            switcherBox.classList.add('hidden');
+          }
+        }
+      }
+
+      async function verifyAdminSession() {
+        const token = localStorage.getItem('guamal_token');
+        if (!token) {
+          location.replace('/login');
+          return;
+        }
+        try {
+          const res = await fetch(`${API_URL}/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!res.ok) {
+            localStorage.removeItem('guamal_token');
+            localStorage.removeItem('guamal_user');
+            location.replace('/login');
+            return;
+          }
+          const data = await res.json();
+          const role = data?.user?.role;
+          if (!['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(role)) {
+            location.replace('/');
+            return;
+          }
+          localStorage.setItem('guamal_user', JSON.stringify(data.user));
+          applyRoleUI(data.user);
+        } catch {
+          // Keep current session visible on transient offline hiccup
+        }
+      }
+
       function initAdmin() {
         const btn = document.getElementById('admin-menu-btn');
         const sidebar = document.getElementById('admin-sidebar');
         const overlay = document.getElementById('admin-overlay');
-        const nameEl = document.getElementById('admin-user-name');
-        const avatarEl = document.getElementById('admin-avatar');
 
         try {
           const raw = localStorage.getItem('guamal_user');
           if (raw) {
-            const u = JSON.parse(raw);
-            const display = u.name || u.email || 'Administrador';
-            if (nameEl) nameEl.textContent = display;
-            if (avatarEl) avatarEl.textContent = (display[0] || 'A').toUpperCase();
+            applyRoleUI(JSON.parse(raw));
           }
         } catch (e) {}
 
@@ -167,11 +285,19 @@ const currentPath = Astro.url.pathname;
           btn?.setAttribute('aria-expanded', 'true');
         };
 
-        btn?.addEventListener('click', () => {
-          const isClosed = sidebar?.classList.contains('-translate-x-full');
-          if (isClosed) open(); else close();
-        });
-        overlay?.addEventListener('click', close);
+        if (btn && !btn.dataset.bound) {
+          btn.dataset.bound = '1';
+          btn.addEventListener('click', () => {
+            const isClosed = sidebar?.classList.contains('-translate-x-full');
+            if (isClosed) open(); else close();
+          });
+        }
+        if (overlay && !overlay.dataset.bound) {
+          overlay.dataset.bound = '1';
+          overlay.addEventListener('click', close);
+        }
+
+        verifyAdminSession();
       }
 
       initAdmin();

@@ -1,13 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Search, Filter, CheckCircle2, XCircle, Clock, Download } from 'lucide-react';
-import { api } from '../../services/api';
+import { Search, Clock, Download } from 'lucide-react';
+import { api, type Property } from '../../services/api';
 import { exportToCSV } from '../../utils/exportToExcel';
+import { parseLocalDate } from '../../utils/bookingEngine';
 import './ReservationTable.css';
+
+function resolveCabinNames(res: any, propertyMap: Map<string, string>): string {
+  if (res.assignedPropertyIds) {
+    try {
+      const ids = JSON.parse(res.assignedPropertyIds);
+      if (Array.isArray(ids) && ids.length > 1) {
+        return ids.map((id: string) => propertyMap.get(id) || 'Cabaña').join(' + ');
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+  return res.property?.name || propertyMap.get(res.propertyId) || 'Villa MCJ';
+}
 
 export const ReservationTable: React.FC = () => {
   const [reservations, setReservations] = useState<any[]>([]);
+  const [propertyMap, setPropertyMap] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('TODOS');
@@ -15,8 +31,12 @@ export const ReservationTable: React.FC = () => {
   const loadReservations = async () => {
     setLoading(true);
     try {
-      const data = await api.getReservations();
-      setReservations(data);
+      const [resList, props] = await Promise.all([
+        api.getReservations(),
+        api.getAllProperties(),
+      ]);
+      setReservations(resList);
+      setPropertyMap(new Map(props.map((p: Property) => [p.id, p.name])));
     } catch (e) {
       console.error(e);
     } finally {
@@ -31,72 +51,73 @@ export const ReservationTable: React.FC = () => {
   const handleStatusChange = async (id: string, newStatus: string) => {
     const ok = await api.updateReservationStatus(id, newStatus);
     if (ok) {
-      setReservations(prev => prev.map(r => r.id === id ? { ...r, status: newStatus } : r));
+      await loadReservations();
     }
   };
 
-  const filtered = reservations.filter(r => {
-    const guestName = r.guest ? (r.guest.fullName || `${r.guest.firstName || ''} ${r.guest.lastName || ''}`) : '';
+  const filtered = reservations.filter((r) => {
+    const guestName = r.guest ? r.guest.fullName || `${r.guest.firstName || ''} ${r.guest.lastName || ''}` : '';
     const code = r.reservationCode || r.id || '';
-    const matchesSearch = guestName.toLowerCase().includes(searchTerm.toLowerCase()) || code.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch =
+      guestName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      code.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === 'TODOS' || r.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
   const handleExport = () => {
     const headers = [
-      'Código Reserva', 'Huésped', 'Teléfono', 'Email', 
-      'Propiedad', 'Llegada (Check-In)', 'Salida (Check-Out)', 
-      'Aforo / Personas', 'Total (COP)', 'Anticipo Requerido', 
-      'Saldo Pendiente', 'Estado', 'Canal Origen', 'Fecha Reserva'
+      'Código Reserva', 'Huésped', 'Teléfono', 'Email',
+      'Propiedad', 'Llegada (Check-In)', 'Salida (Check-Out)',
+      'Aforo / Personas', 'Total (COP)', 'Anticipo Requerido',
+      'Saldo Pendiente', 'Estado', 'Canal Origen', 'Fecha Reserva',
     ];
-    const rows = filtered.map(r => {
-      const guestName = r.guest ? (r.guest.fullName || `${r.guest.firstName || ''} ${r.guest.lastName || ''}`) : '';
+    const rows = filtered.map((r) => {
+      const guestName = r.guest ? r.guest.fullName || `${r.guest.firstName || ''} ${r.guest.lastName || ''}` : '';
       return [
         r.reservationCode || r.id,
         guestName,
         r.guest?.phone || '',
         r.guest?.email || '',
-        r.property ? r.property.name : 'Guamal Mini Barrio',
+        resolveCabinNames(r, propertyMap),
         r.checkIn,
         r.checkOut,
         r.guestsCount,
         r.totalPrice,
-        r.depositRequired || Math.round(r.totalPrice * 0.5),
-        r.balanceDue || Math.round(r.totalPrice * 0.5),
+        r.depositRequired ?? Math.round(r.totalPrice * 0.5),
+        r.balanceDue ?? Math.round(r.totalPrice * 0.5),
         r.status,
         r.source || 'WEB_DIRECT',
-        r.createdAt ? new Date(r.createdAt).toLocaleDateString('es-CO') : ''
+        r.createdAt ? new Date(r.createdAt).toLocaleDateString('es-CO') : '',
       ];
     });
 
-    exportToCSV('Reservas_Guamal_Mini_Barrio', headers, rows);
+    exportToCSV('Reservas_Villa_MCJ', headers, rows);
   };
 
   return (
     <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-      {/* Filter Bar */}
       <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-50/50">
         <div className="relative w-full md:w-80">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input 
-            type="text" 
+          <input
+            type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por código de reserva o huésped..." 
+            placeholder="Buscar por código o huésped..."
             className="w-full pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-guamal-green"
           />
         </div>
-        
+
         <div className="flex items-center gap-3 w-full md:w-auto justify-end">
           <button
             onClick={handleExport}
-            className="bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 shadow-sm cursor-pointer"
+            className="bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
           >
             <Download size={15} />
             Exportar Excel
           </button>
-          <select 
+          <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="bg-white px-4 py-2 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium focus:outline-none focus:border-guamal-green"
@@ -113,7 +134,7 @@ export const ReservationTable: React.FC = () => {
 
       {loading ? (
         <div className="p-12 text-center text-gray-400 text-sm">
-          Cargando reservas desde MariaDB...
+          Cargando reservas desde la base de datos...
         </div>
       ) : filtered.length === 0 ? (
         <div className="p-12 text-center text-gray-500">
@@ -126,27 +147,34 @@ export const ReservationTable: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-white text-[11px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                <th className="p-4">Código Reserva</th>
+                <th className="p-4">Código</th>
                 <th className="p-4">Huésped</th>
-                <th className="p-4">Propiedad</th>
+                <th className="p-4">Cabaña(s)</th>
                 <th className="p-4">Fechas (In / Out)</th>
-                <th className="p-4 text-right">Total / Anticipo</th>
+                <th className="p-4 text-right">Total / Saldo</th>
                 <th className="p-4 text-center">Estado</th>
               </tr>
             </thead>
             <tbody className="text-sm divide-y divide-gray-50">
               {filtered.map((res) => {
-                const guestName = res.guest ? (res.guest.fullName || `${res.guest.firstName || ''} ${res.guest.lastName || ''}`) : 'Sin asignar';
-                const propertyName = res.property ? res.property.name : 'Casa Guamal';
-                const checkInDate = new Date(res.checkIn);
-                const checkOutDate = new Date(res.checkOut);
+                const guestName = res.guest ? res.guest.fullName || `${res.guest.firstName || ''} ${res.guest.lastName || ''}` : 'Sin asignar';
+                const propertyName = resolveCabinNames(res, propertyMap);
+                const checkInDate = parseLocalDate(res.checkIn);
+                const checkOutDate = parseLocalDate(res.checkOut);
+                const isHoldExpired =
+                  res.status === 'PENDIENTE' &&
+                  res.expiresAt &&
+                  new Date(res.expiresAt).getTime() < Date.now();
 
                 return (
                   <tr key={res.id} className="hover:bg-gray-50/50 transition-colors">
                     <td className="p-4">
-                      <span className="font-mono font-bold text-guamal-green text-xs bg-guamal-green/10 px-2.5 py-1 rounded-lg">
+                      <span className="font-semibold text-guamal-green text-xs bg-guamal-green/10 px-2.5 py-1 rounded-lg tabular-nums">
                         {res.reservationCode || res.id.substring(0, 8).toUpperCase()}
                       </span>
+                      {isHoldExpired && (
+                        <span className="block text-[11px] text-red-600 mt-1">Hold vencido</span>
+                      )}
                     </td>
                     <td className="p-4">
                       <div className="font-semibold text-gray-900">{guestName}</div>
@@ -154,18 +182,18 @@ export const ReservationTable: React.FC = () => {
                     </td>
                     <td className="p-4">
                       <span className="font-medium text-gray-800">{propertyName}</span>
-                      <span className="text-xs text-gray-400 block">{res.guestsCount} personas</span>
+                      <span className="text-xs text-gray-400 block tabular-nums">{res.guestsCount} personas</span>
                     </td>
-                    <td className="p-4 text-xs text-gray-600">
+                    <td className="p-4 text-xs text-gray-600 tabular-nums">
                       <div>Llegada: {format(checkInDate, 'dd MMM yyyy', { locale: es })}</div>
                       <div className="text-gray-400">Salida: {format(checkOutDate, 'dd MMM yyyy', { locale: es })}</div>
                     </td>
-                    <td className="p-4 text-right">
+                    <td className="p-4 text-right tabular-nums">
                       <div className="font-bold text-gray-900 text-sm">
                         ${Number(res.totalPrice).toLocaleString('es-CO')}
                       </div>
-                      <div className="text-xs text-gray-400">
-                        Anticipo: ${Number(res.depositRequired || res.totalPrice * 0.5).toLocaleString('es-CO')}
+                      <div className="text-xs text-gray-500">
+                        Saldo: ${Number(res.balanceDue ?? res.totalPrice).toLocaleString('es-CO')}
                       </div>
                     </td>
                     <td className="p-4 text-center">

@@ -469,7 +469,11 @@ export const GuestTable: React.FC = () => {
                             ? 'bg-blue-100 text-blue-800'
                             : 'bg-purple-100 text-purple-800'
                         }`}>
-                          {inq.channel === 'WIDGET_WHATSAPP' ? 'WhatsApp Widget' : 'Formulario Web'}
+                          {inq.channel === 'WIDGET_WHATSAPP'
+                            ? 'WhatsApp Widget'
+                            : inq.channel === 'WIDGET_CONCIERGE'
+                              ? 'Concierge Web'
+                              : 'Formulario Web'}
                         </span>
                         <div className="text-[10px] text-gray-400 mt-1 flex items-center gap-1">
                           <Clock size={10} />

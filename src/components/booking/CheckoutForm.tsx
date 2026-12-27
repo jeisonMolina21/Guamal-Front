@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import { useStore } from '@nanostores/react';
-import { reservationStore } from '../../store/reservationStore';
+import { reservationStore, parseSelectedIds, clearBookingSelection } from '../../store/reservationStore';
 import { api } from '../../services/api';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
-export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = ({ onSuccess }) => {
+export const CheckoutForm: React.FC<{
+  onSuccess?: (resCode: string, reservation?: any) => void;
+}> = ({ onSuccess }) => {
   const state = useStore(reservationStore);
   const reduce = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [packageSlug, setPackageSlug] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -16,8 +19,14 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
     setError('');
 
     try {
+      const selectedIds = parseSelectedIds(state.selectedPropertyIds, state.selectedPropertyId);
       const res = await api.createReservation({
-        propertyId: state.selectedPropertyId,
+        ...(selectedIds.length > 1
+          ? { propertyIds: selectedIds }
+          : selectedIds.length === 1
+            ? { propertyId: selectedIds[0] }
+            : {}),
+        ...(packageSlug.trim() ? { packageSlug: packageSlug.trim().toLowerCase() } : {}),
         checkInDate: state.checkInDate,
         checkOutDate: state.checkOutDate,
         guestsCount: Number(state.guestsCount || 2),
@@ -28,12 +37,13 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
         },
       });
 
-      const bookingRef = (res as any).reservationCode || res.reservationId;
+      const bookingRef = res.reservationCode || res.reservationId;
       if (res.success && bookingRef) {
         if (onSuccess) {
-          onSuccess(bookingRef);
+          onSuccess(bookingRef, res.reservation);
         } else {
-          window.location.href = `/reservar/confirmacion?id=${encodeURIComponent(bookingRef)}`;
+          clearBookingSelection();
+          window.location.href = `/reservar/confirmacion?code=${encodeURIComponent(bookingRef)}`;
         }
       } else {
         setError(res.error || 'Hubo un error al procesar tu solicitud. Intenta de nuevo.');
@@ -51,12 +61,12 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
 
   return (
     <div className="text-[#F6F3EC]">
-      <div className="mb-6">
+      <div className="mb-5">
         <h2 className="font-display-serif text-3xl font-light text-[#F6F3EC]">
           Datos de contacto
         </h2>
         <p className="mt-1.5 text-sm text-[#F6F3EC]/65">
-          Completa tus datos para enviarte la confirmación oficial.
+          Bloquearemos tu cabaña por 30 minutos para completar el pago.
         </p>
       </div>
 
@@ -67,14 +77,14 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
             animate={{ opacity: 1, transform: 'translate3d(0,0,0)' }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-[#F6F3EC] p-4 rounded-2xl mb-6 text-sm"
+            className="bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-[#F6F3EC] p-4 rounded-2xl mb-5 text-sm"
           >
             {error}
           </motion.div>
         )}
       </AnimatePresence>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
           <label htmlFor="checkout-name" className="block text-sm text-[#F6F3EC]/80 mb-1.5">
             Nombre completo
@@ -123,7 +133,21 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
           />
         </div>
 
-        <div className="pt-3">
+        <div>
+          <label htmlFor="checkout-promo" className="block text-sm text-[#F6F3EC]/65 mb-1.5">
+            Código promocional o paquete (opcional)
+          </label>
+          <input
+            id="checkout-promo"
+            type="text"
+            value={packageSlug}
+            onChange={(e) => setPackageSlug(e.target.value)}
+            className="w-full bg-white/[0.04] border border-white/12 rounded-2xl px-4 py-2.5 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/30 focus:border-[#D49A3A] focus:outline-none transition-colors"
+            placeholder="Ej. plan-parejas"
+          />
+        </div>
+
+        <div className="pt-2">
           <button
             type="submit"
             disabled={loading}
@@ -132,13 +156,9 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
             {loading ? (
               <span className="w-4 h-4 border-2 border-[#11221E]/30 border-t-[#11221E] rounded-full animate-spin" />
             ) : (
-              'Completar solicitud de reserva'
+              'Apartar fechas y continuar al pago'
             )}
           </button>
-
-          <p className="text-sm text-center text-[#F6F3EC]/55 mt-4 leading-relaxed">
-            Te enviaremos el comprobante oficial por WhatsApp.
-          </p>
         </div>
       </form>
     </div>
