@@ -12,11 +12,18 @@ export const CheckoutForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [packageSlug, setPackageSlug] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError('');
+
+    if (!acceptedTerms) {
+      setError('Debes aceptar la Política de Privacidad y los Términos de cancelación para continuar.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const selectedIds = parseSelectedIds(state.selectedPropertyIds, state.selectedPropertyId);
@@ -35,6 +42,7 @@ export const CheckoutForm: React.FC<{
           email: state.guestEmail,
           phone: state.guestPhone,
         },
+        notes: `Consentimiento Habeas Data y Términos aceptados el ${new Date().toISOString()}`,
       });
 
       const bookingRef = res.reservationCode || res.reservationId;
@@ -146,6 +154,26 @@ export const CheckoutForm: React.FC<{
             placeholder="Ej. plan-parejas"
           />
         </div>
+
+        <label className="flex items-start gap-3 pt-1 cursor-pointer text-xs leading-relaxed text-[#F6F3EC]/75">
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            required
+            className="mt-0.5 w-4 h-4 shrink-0 accent-[#D49A3A] cursor-pointer"
+          />
+          <span>
+            Autorizo el tratamiento de mis datos personales según la{' '}
+            <a href="/privacidad" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-[#F6F3EC] hover:text-[#D49A3A]">
+              Política de Privacidad
+            </a>{' '}
+            y acepto los{' '}
+            <a href="/terminos" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-[#F6F3EC] hover:text-[#D49A3A]">
+              Términos y Política de Cancelación
+            </a>.
+          </span>
+        </label>
 
         <div className="pt-2">
           <button

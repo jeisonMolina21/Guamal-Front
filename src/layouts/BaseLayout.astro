@@ -14,6 +14,9 @@ const {
   title,
   description = 'Cabañas privadas, brisa del piedemonte y descanso sin afán en Guamal, Meta.'
 } = Astro.props;
+
+const plausibleDomain = (import.meta.env.PUBLIC_PLAUSIBLE_DOMAIN as string | undefined)?.trim();
+const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | undefined)?.trim();
 ---
 
 <!doctype html>
@@ -69,6 +72,26 @@ const {
     />
 
     <ClientRouter />
+
+    {plausibleDomain && (
+      <script
+        defer
+        data-domain={plausibleDomain}
+        src="https://plausible.io/js/script.js"
+      />
+    )}
+    {gaMeasurementId && (
+      <>
+        <script
+          async
+          src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`}
+        />
+        <script
+          is:inline
+          set:html={`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaMeasurementId}',{anonymize_ip:true});`}
+        />
+      </>
+    )}
   </head>
   <body class="bg-[var(--color-morning-linen)] text-[var(--color-forest-deep)] antialiased min-h-screen flex flex-col font-sans">
     <div class="scroll-progress-bar" aria-hidden="true"></div>

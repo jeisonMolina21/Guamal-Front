@@ -79,11 +79,15 @@ import { SITE } from '../../config/site';
     </div>
 
     <div class="pt-8 sm:pr-16 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-[#F6F3EC]/55">
-      <p>&copy; {new Date().getFullYear()} Villa MCJ. Todos los derechos reservados.</p>
-      <div class="flex items-center gap-6">
+      <p>
+        &copy; {new Date().getFullYear()} {SITE.brandName}.
+        {SITE.rnt && <span class="ml-2 tabular-nums">RNT {SITE.rnt}</span>}
+      </p>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
         <a href="/reservar/mi-reserva" class="hover:text-[#F6F3EC] transition-colors">Mi reserva</a>
-        <a href="/contacto" class="hover:text-[#F6F3EC] transition-colors">Ubicación y soporte</a>
-        <a href="/reservar" class="hover:text-[#F6F3EC] transition-colors">Reservar</a>
+        <a href="/privacidad" class="hover:text-[#F6F3EC] transition-colors">Privacidad</a>
+        <a href="/terminos" class="hover:text-[#F6F3EC] transition-colors">Términos</a>
+        <a href="/politica-turismo" class="hover:text-[#F6F3EC] transition-colors">ESCNNA y RNT</a>
       </div>
     </div>
   </div>

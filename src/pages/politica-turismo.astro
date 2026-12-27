@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { Navbar } from '../components/layout/Navbar';
+import Footer from '../components/layout/Footer.astro';
+import { SITE } from '../config/site';
+---
+
+<BaseLayout
+  title="Turismo Responsable y RNT"
+  description="Prevención ESCNNA (Ley 679 de 2001 / Ley 1336 de 2009), registro TRA/SIRE y datos regulatorios de Villa MCJ."
+>
+  <Navbar client:load tone="light" />
+
+  <main class="flex-grow pt-32 pb-24 px-6 sm:px-10 bg-[#F6F3EC] text-[#11221E]">
+    <article class="max-w-3xl mx-auto">
+      <h1 class="font-display-serif text-[clamp(2.4rem,5vw,3.8rem)] font-light leading-[1.04] tracking-[-0.03em]">
+        Turismo Responsable y Cumplimiento Normativo
+      </h1>
+      <p class="mt-4 text-sm text-[#11221E]/60">
+        {SITE.brandName} · {SITE.location}
+      </p>
+
+      <div class="mt-10 space-y-8 text-[15px] leading-relaxed text-[#11221E]/85">
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">
+            Prevención de la explotación sexual y comercial de niños, niñas y adolescentes (ESCNNA)
+          </h2>
+          <p>
+            En cumplimiento de la <strong>Ley 679 de 2001</strong> y la <strong>Ley 1336 de 2009</strong>, en {SITE.brandName}
+            rechazamos y prevenimos cualquier forma de explotación, abuso o violencia sexual contra niños, niñas y
+            adolescentes (NNA). La explotación sexual y comercial de menores de 18 años es un delito sancionado
+            penalmente en Colombia con penas privativas de la libertad.
+          </p>
+          <p class="mt-3">
+            Al momento del check-in se exige documento de identidad de todos los acompañantes; los menores de edad deben
+            ingresar acompañados de sus padres o representantes legales debidamente acreditados.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">
+            Registro de alojamiento (TRA / SIRE)
+          </h2>
+          <p>
+            Conforme a la normativa de turismo y control migratorio en Colombia, el registro de huéspedes nacionales
+            (Tarjeta de Registro de Alojamiento — TRA) y extranjeros (Sistema de Información para el Reporte de
+            Extranjeros — SIRE) se realiza con base en la información suministrada al ingreso.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">
+            Registro Nacional de Turismo (RNT)
+          </h2>
+          <p>
+            Establecimiento: <strong>{SITE.legalName}</strong><br />
+            Ubicación: {SITE.location}<br />
+            RNT: <strong>{SITE.rnt || 'En actualización — configurable mediante PUBLIC_RNT_NUMBER'}</strong>
+            {SITE.nit && (
+              <>
+                <br />NIT: <strong>{SITE.nit}</strong>
+              </>
+            )}
+          </p>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">
+            Protección ambiental y patrimonial
+          </h2>
+          <p>
+            Promovemos el cuidado del río Humadea, la fauna llanera y las especies nativas de Guamal. Está prohibida la
+            extracción de flora o fauna silvestre y el uso indebido de residuos en zonas rurales.
+          </p>
+        </section>
+      </div>
+    </article>
+  </main>
+
+  <Footer />
+</BaseLayout>

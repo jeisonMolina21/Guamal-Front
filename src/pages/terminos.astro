@@ -1,0 +1,88 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { Navbar } from '../components/layout/Navbar';
+import Footer from '../components/layout/Footer.astro';
+import { SITE } from '../config/site';
+---
+
+<BaseLayout
+  title="Términos y Cancelaciones"
+  description="Términos y condiciones de reserva, anticipos, derecho de retracto (Ley 1480) y política de cancelación de Villa MCJ."
+>
+  <Navbar client:load tone="light" />
+
+  <main class="flex-grow pt-32 pb-24 px-6 sm:px-10 bg-[#F6F3EC] text-[#11221E]">
+    <article class="max-w-3xl mx-auto">
+      <h1 class="font-display-serif text-[clamp(2.4rem,5vw,3.8rem)] font-light leading-[1.04] tracking-[-0.03em]">
+        Términos, Condiciones y Cancelaciones
+      </h1>
+      <p class="mt-4 text-sm text-[#11221E]/60 tabular-nums">
+        Última actualización: diciembre de 2026 · Ley 1480 de 2011 (Estatuto del Consumidor, Colombia)
+      </p>
+
+      <div class="mt-10 space-y-8 text-[15px] leading-relaxed text-[#11221E]/85">
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">1. Reservas y bloqueo temporal</h2>
+          <p>
+            Al enviar una solicitud de reserva, el sistema aparta la cabaña seleccionada durante <strong>30 minutos</strong>
+            en estado pendiente. Si no se registra el anticipo o confirmación de pago dentro de ese plazo, la reserva
+            puede liberarse automáticamente para otros huéspedes.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">2. Anticipo, saldo y medios de pago</h2>
+          <ul class="list-disc pl-5 space-y-2">
+            <li>El valor total se muestra en pesos colombianos (COP) antes de confirmar.</li>
+            <li>Para confirmar la reserva se requiere el porcentaje de anticipo indicado en el resumen de pago (por defecto 50%). El saldo restante se paga antes o al momento del check-in.</li>
+            <li>Aceptamos pago en línea vía Wompi Colombia (cuando está habilitado) y transferencia bancaria verificada (Bancolombia, Nequi o Daviplata).</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">3. Política de cancelación</h2>
+          <p class="mb-3">
+            Los plazos se calculan tomando como referencia las <strong>3:00 p. m. (hora Colombia)</strong> de la fecha de llegada:
+          </p>
+          <ul class="list-disc pl-5 space-y-2">
+            <li><strong>72 horas o más antes del check-in:</strong> cancelación gratuita con reembolso del <strong>100%</strong> de lo abonado.</li>
+            <li><strong>Entre 24 y 72 horas antes del check-in:</strong> reembolso del <strong>50%</strong> de lo abonado.</li>
+            <li><strong>Menos de 24 horas antes o no presentación (no-show):</strong> retención del <strong>100%</strong> de lo abonado.</li>
+          </ul>
+          <p class="mt-3 text-sm text-[#11221E]/70">
+            Puedes gestionar o cancelar tu reserva desde <a href="/reservar/mi-reserva" class="underline underline-offset-4 hover:text-[#1E3A34]">Mi reserva</a> usando tu código y correo registrado.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">4. Derecho de retracto (Ley 1480 de 2011)</h2>
+          <p>
+            Tratándose de servicios de alojamiento prestados en fecha determinada, el derecho de retracto podrá
+            ejercerse únicamente en los términos previstos por el artículo 47 de la Ley 1480 de 2011 cuando la fecha de
+            check-in no sea dentro de los cinco (5) días siguientes a la compra. En todo caso, aplica nuestra política
+            de cancelación anterior cuando sea más favorable para el huésped.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">5. Horarios y convivencia</h2>
+          <ul class="list-disc pl-5 space-y-2">
+            <li>Check-in: desde las 3:00 p. m. · Check-out: hasta las 12:00 m.</li>
+            <li>Se prohíbe superar el aforo máximo autorizado para cada cabaña.</li>
+            <li>Todo huésped debe presentar documento de identidad vigente al llegar y respetar el horario de descanso nocturno.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">6. Contacto para soporte y PQR</h2>
+          <p>
+            Escríbenos a <a href={`mailto:${SITE.email}`} class="underline underline-offset-4 hover:text-[#1E3A34]">{SITE.email}</a>
+            {' '}o por WhatsApp al <a href={SITE.phoneHref} class="underline underline-offset-4 tabular-nums hover:text-[#1E3A34]">{SITE.phoneDisplay}</a>.
+          </p>
+        </section>
+      </div>
+    </article>
+  </main>
+
+  <Footer />
+</BaseLayout>
