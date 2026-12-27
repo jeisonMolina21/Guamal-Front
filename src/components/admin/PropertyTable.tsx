@@ -65,6 +65,18 @@ export const PropertyTable: React.FC = () => {
     loadProperties();
   }, []);
 
+  useEffect(() => {
+    if (!editingProp && !isNewModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditingProp(null);
+        setIsNewModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editingProp, isNewModalOpen]);
+
   const showNotification = (text: string, type: 'success' | 'error' = 'success') => {
     setMessage({ type, text });
     setTimeout(() => setMessage(null), 4000);
@@ -103,13 +115,21 @@ export const PropertyTable: React.FC = () => {
     if (!editingProp) return;
     setSaving(true);
     try {
-      const success = await api.updateProperty(editingProp.id, formData);
-      if (success) {
-        showNotification(`¡Cabaña "${formData.name}" actualizada con éxito!`);
+      const res = await api.updateProperty(editingProp.id, {
+        ...formData,
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        capacity: Number(formData.capacity),
+        pricePerNight: Number(formData.pricePerNight),
+        bedrooms: Number(formData.bedrooms),
+        bathrooms: Number(formData.bathrooms),
+      });
+      if (res.success) {
+        showNotification(`Cabaña "${formData.name.trim()}" actualizada con éxito.`);
         setEditingProp(null);
         await loadProperties();
       } else {
-        showNotification('No se pudo actualizar la propiedad en MariaDB', 'error');
+        showNotification(res.error || 'No se pudo actualizar la propiedad.', 'error');
       }
     } catch (err: any) {
       showNotification(err.message || 'Error al guardar', 'error');
@@ -167,7 +187,7 @@ export const PropertyTable: React.FC = () => {
       p.status || 'ACTIVA',
       p.description
     ]);
-    exportToCSV('Directorio_Casas_Guamal', headers, rows);
+    exportToCSV('Directorio_Casas_Villa_MCJ', headers, rows);
     showNotification('Archivo Excel/CSV generado y descargado correctamente.');
   };
 
@@ -191,7 +211,7 @@ export const PropertyTable: React.FC = () => {
         <div>
           <h3 className="prop-header-title">
             <Home size={20} style={{ color: 'var(--color-guamal-green, #1E3A34)' }} />
-            Directorio de Casas de Guamal Mini Barrio
+            Directorio de Casas · Villa MCJ
           </h3>
           <p className="prop-header-subtitle">Cabañas activas, en mantenimiento y tarifas en tiempo real.</p>
         </div>

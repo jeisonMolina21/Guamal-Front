@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from '../../services/api';
+import { getTodayBogotaIso } from '../../utils/formatters';
 
 interface DateRangeCalendarProps {
   checkIn: string;
@@ -18,19 +19,6 @@ const MONTHS_ES = [
 
 function toIsoDate(year: number, monthIdx: number, day: number): string {
   return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function getTodayBogotaIso(): string {
-  try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Bogota',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
 }
 
 function getMonthKey(year: number, monthIdx: number): string {

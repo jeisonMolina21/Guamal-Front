@@ -1,3 +1,6 @@
+import { DEFAULT_LOCATION } from '../utils/constants';
+import { resolveAssetUrl } from '../utils/formatters';
+
 export interface StaffUser {
   id: string;
   name: string;
@@ -164,7 +167,7 @@ function normalizeProperty(p: any): Property {
     bedrooms: Number(p.bedrooms || 2),
     bathrooms: Number(p.bathrooms || 1),
     status: p.status || 'ACTIVA',
-    imageUrl: p.imageUrl || '/hero-cabanas.jpg'
+    imageUrl: resolveAssetUrl(p.imageUrl, API_URL)
   };
 }
 
@@ -480,7 +483,7 @@ export const api = {
       min_deposit_percentage: '50',
       check_in_time: '15:00',
       check_out_time: '13:00',
-      hostal_address: 'Sector Campestre Vía Humadea, Guamal, Meta, Colombia'
+      hostal_address: DEFAULT_LOCATION
     };
   },
 
@@ -585,17 +588,24 @@ export const api = {
     }
   },
 
-  updateProperty: async (id: string, data: Partial<Property>): Promise<boolean> => {
+  updateProperty: async (
+    id: string,
+    data: Partial<Property>
+  ): Promise<{ success: boolean; property?: Property; error?: string }> => {
     try {
-      const res = await fetch(`${API_URL}/properties/${id}`, {
+      const res = await fetch(`${API_URL}/properties/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: authHeaders(),
-        body: JSON.stringify(data)
+        body: JSON.stringify(data),
       });
-      return res.ok;
-    } catch (e) {
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { success: false, error: json.error || 'No se pudo actualizar la cabaña.' };
+      }
+      return { success: true, property: normalizeProperty(json) };
+    } catch (e: any) {
       console.error('Error updating property:', e);
-      return false;
+      return { success: false, error: e?.message || 'Error de conexión' };
     }
   },
 
@@ -633,7 +643,7 @@ export const api = {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        return { success: true, url: data.url };
+        return { success: true, url: resolveAssetUrl(data.url, API_URL) };
       }
       return { success: false, error: data.error || 'Error al subir la imagen' };
     } catch (err: any) {

@@ -7,21 +7,8 @@ import {
 import { api, type StaffUser } from '../../services/api';
 import { currentUser, type UserRole } from '../../store/authStore';
 import { useStore } from '@nanostores/react';
+import { ROLE_META, ROLE_OPTIONS, isAdminRole } from '../../utils/constants';
 import './UserTable.css';
-
-const ROLE_OPTIONS: { value: UserRole; label: string; desc: string }[] = [
-  { value: 'SUPERADMIN', label: 'Superadmin', desc: 'Control total de usuarios, sistema y configuración.' },
-  { value: 'ADMINISTRADOR', label: 'Administrador', desc: 'Gestión de casas, tarifas, reservas, pagos y reportes.' },
-  { value: 'RECEPCIONISTA', label: 'Recepcionista', desc: 'Reservas, calendario, huéspedes y check-ins.' },
-  { value: 'USUARIO', label: 'Huésped / Usuario', desc: 'Consulta y reserva en el sitio público.' },
-];
-
-const ROLE_LABEL: Record<string, string> = {
-  SUPERADMIN: 'Superadmin',
-  ADMINISTRADOR: 'Administrador',
-  RECEPCIONISTA: 'Recepcionista',
-  USUARIO: 'Huésped',
-};
 
 function getUserRoles(user: StaffUser): UserRole[] {
   if (Array.isArray(user.availableRoles) && user.availableRoles.length > 0) {
@@ -33,6 +20,8 @@ function getUserRoles(user: StaffUser): UserRole[] {
 export function UserTable() {
   const loggedInUser = useStore(currentUser);
   const isSuperadmin = loggedInUser?.role === 'SUPERADMIN';
+  const _canManage = isAdminRole(loggedInUser?.role);
+  void _canManage;
 
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -388,7 +377,7 @@ export function UserTable() {
             <option value="ALL">Todos los roles</option>
             {ROLE_OPTIONS.map((r) => (
               <option key={r.value} value={r.value}>
-                {ROLE_LABEL[r.value]}
+                {ROLE_META[r.value].label}
               </option>
             ))}
           </select>

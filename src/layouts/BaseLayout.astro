@@ -4,6 +4,7 @@ import { ClientRouter } from 'astro:transitions';
 import { BookingModal } from '../components/booking/BookingModal';
 import { ConciergeWidget } from '../components/common/ConciergeWidget';
 import { AuthModal } from '../components/auth/AuthModal';
+import { SITE } from '../config/site';
 
 interface Props {
   title: string;
@@ -58,6 +59,7 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | un
         image: '/hero-cabanas.jpg',
         address: {
           '@type': 'PostalAddress',
+          streetAddress: SITE.location,
           addressLocality: 'Guamal',
           addressRegion: 'Meta',
           addressCountry: 'CO'
@@ -103,6 +105,9 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | un
     <AuthModal client:load />
 
     <script>
+      import { API_URL } from '../services/api';
+      import { applyLiveSettingsToDom, loadPublicSettings } from '../store/settingsStore';
+
       function initReveal() {
         const els = document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in), [data-curtain]:not(.is-in)');
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -123,7 +128,12 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | un
         );
         els.forEach((el) => io.observe(el));
       }
-      document.addEventListener('astro:page-load', initReveal);
+      function syncSite() {
+        initReveal();
+        applyLiveSettingsToDom();
+        loadPublicSettings(API_URL);
+      }
+      document.addEventListener('astro:page-load', syncSite);
     </script>
   </body>
 </html>

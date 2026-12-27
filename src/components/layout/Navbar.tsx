@@ -5,6 +5,7 @@ import { useStore } from '@nanostores/react';
 import { isBookingModalOpen, isMobileMenuOpen } from '../../store/uiStore';
 import { currentUser, isAuthModalOpen } from '../../store/authStore';
 import { SITE } from '../../config/site';
+import { publicSettings } from '../../store/settingsStore';
 
 const NAV_LINKS = [
   { label: 'Cabañas', href: '/alojamiento' },
@@ -19,6 +20,7 @@ export function Navbar({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
   const menuOpen = useStore(isMobileMenuOpen);
   const setMenuOpen = (open: boolean) => isMobileMenuOpen.set(open);
   const user = useStore(currentUser);
+  const liveSettings = useStore(publicSettings);
   const reduce = useReducedMotion();
 
   useEffect(() => {
@@ -170,10 +172,10 @@ export function Navbar({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
             </nav>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-[#F6F3EC]/70">
-              <span>Sector campestre vía Humadea, Guamal, Meta</span>
+              <span>{liveSettings.address}</span>
               <div className="flex items-center gap-6">
-                <a href={SITE.phoneHref} className="tabular-nums hover:text-white transition-colors">
-                  {SITE.phoneDisplay}
+                <a href={liveSettings.phoneHref || SITE.phoneHref} className="tabular-nums hover:text-white transition-colors">
+                  {liveSettings.whatsappDisplay || SITE.phoneDisplay}
                 </a>
                 {user ? (
                   <a href="/admin" className="text-[#F6F3EC] underline underline-offset-4">

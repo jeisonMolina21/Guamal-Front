@@ -4,28 +4,13 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { isAuthModalOpen, setAuthSession, currentUser, clearAuthSession, type UserRole } from '../../store/authStore';
 import { Lock, Mail, X, LogIn, AlertCircle, Eye, EyeOff, ShieldAlert, Shield, Users, ArrowLeft, ChevronRight } from 'lucide-react';
 import { API_URL, api } from '../../services/api';
+import { ROLE_META as BASE_ROLE_META, isStaffRole } from '../../utils/constants';
 
-const ROLE_META: Record<UserRole, { label: string; desc: string; icon: React.ReactNode }> = {
-  SUPERADMIN: {
-    label: 'Superadmin',
-    desc: 'Control total del sistema, usuarios, tarifas y configuración.',
-    icon: <ShieldAlert size={18} className="text-[#D49A3A]" />,
-  },
-  ADMINISTRADOR: {
-    label: 'Administrador',
-    desc: 'Gestión de casas, reservas, huéspedes, pagos y reportes.',
-    icon: <Shield size={18} className="text-[#8FB8A2]" />,
-  },
-  RECEPCIONISTA: {
-    label: 'Recepcionista',
-    desc: 'Reservas, calendario, huéspedes y registro de pagos.',
-    icon: <Users size={18} className="text-[#A8C4D4]" />,
-  },
-  USUARIO: {
-    label: 'Huésped',
-    desc: 'Consulta y seguimiento de tus reservas.',
-    icon: <Users size={18} className="text-[#F6F3EC]/70" />,
-  },
+const ROLE_ICON: Record<UserRole, React.ReactNode> = {
+  SUPERADMIN: <ShieldAlert size={18} className="text-[#D49A3A]" />,
+  ADMINISTRADOR: <Shield size={18} className="text-[#8FB8A2]" />,
+  RECEPCIONISTA: <Users size={18} className="text-[#A8C4D4]" />,
+  USUARIO: <Users size={18} className="text-[#F6F3EC]/70" />,
 };
 
 export const AuthModal: React.FC = () => {
@@ -69,7 +54,7 @@ export const AuthModal: React.FC = () => {
     setAuthSession(token, loggedUser);
     isAuthModalOpen.set(false);
     resetRoleSelection();
-    if (['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(loggedUser.role)) {
+    if (isStaffRole(loggedUser.role)) {
       window.location.href = '/admin';
     } else {
       window.location.reload();
@@ -175,11 +160,11 @@ export const AuthModal: React.FC = () => {
                     <h3 className="font-display-serif text-2xl font-light">{user.name}</h3>
                     <p className="text-sm text-[#F6F3EC]/65">{user.email}</p>
                     <p className="mt-2 text-xs uppercase tracking-[0.14em] text-[#D49A3A]">
-                      Sesión activa: {ROLE_META[user.role]?.label || user.role}
+                      Sesión activa: {BASE_ROLE_META[user.role]?.label || user.role}
                     </p>
                   </div>
                   <div className="flex flex-col gap-3">
-                    {['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(user.role) && (
+                    {isStaffRole(user.role) && (
                       <a
                         href="/admin"
                         className="btn-editorial w-full py-3 rounded-full bg-[#F6F3EC] text-[#11221E] text-sm font-medium text-center"
@@ -206,7 +191,7 @@ export const AuthModal: React.FC = () => {
                   )}
 
                   {availableRoles.map((role) => {
-                    const meta = ROLE_META[role] || ROLE_META.USUARIO;
+                    const meta = BASE_ROLE_META[role] || BASE_ROLE_META.USUARIO;
                     return (
                       <button
                         key={role}
@@ -216,7 +201,7 @@ export const AuthModal: React.FC = () => {
                         className="btn-editorial w-full p-4 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 hover:border-[#D49A3A]/60 text-left flex items-center gap-3.5 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <div className="w-10 h-10 rounded-full bg-white/[0.06] flex items-center justify-center shrink-0">
-                          {meta.icon}
+                          {ROLE_ICON[role] || ROLE_ICON.USUARIO}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-medium text-[#F6F3EC]">{meta.label}</div>

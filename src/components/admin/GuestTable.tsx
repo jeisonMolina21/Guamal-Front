@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { api, type Inquiry } from '../../services/api';
 import { exportToCSV } from '../../utils/exportToExcel';
+import { buildWhatsAppUrl } from '../../utils/formatters';
+import { DEFAULT_BRAND_NAME } from '../../utils/constants';
 import './GuestTable.css';
 
 export const GuestTable: React.FC = () => {
@@ -395,7 +397,7 @@ export const GuestTable: React.FC = () => {
                             <Edit2 size={15} />
                           </button>
                           <a
-                            href={`https://wa.me/${guest.phone.replace(/[^0-9]/g, '')}`}
+                            href={buildWhatsAppUrl(guest.phone)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-green-50 text-green-700 hover:bg-green-100 rounded-lg text-xs font-semibold transition-colors"
@@ -442,8 +444,10 @@ export const GuestTable: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-gray-50 text-sm">
                 {filteredInquiries.map((inq) => {
-                  const phoneClean = inq.phone.replace(/[^0-9]/g, '');
-                  const waLink = `https://wa.me/${phoneClean}?text=${encodeURIComponent(`Hola ${inq.fullName}, te escribimos de Guamal Mini Barrio con respecto a tu consulta.`)}`;
+                  const waLink = buildWhatsAppUrl(
+                    inq.phone,
+                    `Hola ${inq.fullName}, te escribimos de ${DEFAULT_BRAND_NAME} con respecto a tu consulta.`
+                  );
 
                   return (
                     <tr key={inq.id} className="hover:bg-gray-50/50 transition-colors">

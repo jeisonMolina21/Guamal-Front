@@ -25,7 +25,7 @@ import { SITE } from '../config/site';
           <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">1. Responsable del tratamiento</h2>
           <p>
             <strong>{SITE.legalName}</strong>{SITE.nit ? ` (NIT ${SITE.nit})` : ''}, establecimiento de alojamiento rural
-            ubicado en {SITE.location}, es responsable del tratamiento de los datos personales suministrados a través
+            ubicado en <span data-address-text>{SITE.location}</span>, es responsable del tratamiento de los datos personales suministrados a través
             de este sitio web, canales de WhatsApp, correo electrónico ({SITE.email}) y recepción presencial.
           </p>
         </section>
@@ -55,7 +55,7 @@ import { SITE } from '../config/site';
             Conforme a la Ley 1581 de 2012, puedes conocer, actualizar, rectificar y solicitar la supresión de tus datos
             personales, así como revocar la autorización otorgada (salvo deber legal de conservación), enviando una
             solicitud a <a href={`mailto:${SITE.email}`} class="underline underline-offset-4 hover:text-[#1E3A34]">{SITE.email}</a>
-            {' '}o por WhatsApp al <a href={SITE.phoneHref} class="underline underline-offset-4 tabular-nums hover:text-[#1E3A34]">{SITE.phoneDisplay}</a>.
+            {' '}o por WhatsApp al <a href={SITE.phoneHref} data-phone-link data-phone-text class="underline underline-offset-4 tabular-nums hover:text-[#1E3A34]">{SITE.phoneDisplay}</a>.
             Las consultas se atienden en un plazo máximo de diez (10) días hábiles y los reclamos en quince (15) días hábiles.
           </p>
         </section>

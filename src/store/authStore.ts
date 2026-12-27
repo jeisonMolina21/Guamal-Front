@@ -1,6 +1,7 @@
 import { atom } from 'nanostores';
+import type { UserRole } from '../utils/constants';
 
-export type UserRole = 'USUARIO' | 'RECEPCIONISTA' | 'ADMINISTRADOR' | 'SUPERADMIN';
+export type { UserRole };
 
 export interface AuthUser {
   id: string;
@@ -13,14 +14,13 @@ export interface AuthUser {
 export const isAuthModalOpen = atom<boolean>(false);
 export const currentUser = atom<AuthUser | null>(null);
 
-// Initialize from localStorage if in browser
 if (typeof window !== 'undefined') {
   const savedUser = localStorage.getItem('guamal_user');
   const token = localStorage.getItem('guamal_token');
   if (savedUser && token) {
     try {
       currentUser.set(JSON.parse(savedUser));
-    } catch (e) {
+    } catch {
       localStorage.removeItem('guamal_user');
       localStorage.removeItem('guamal_token');
     }

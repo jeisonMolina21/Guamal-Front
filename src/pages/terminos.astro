@@ -77,7 +77,7 @@ import { SITE } from '../config/site';
           <h2 class="font-display-serif text-2xl font-normal text-[#11221E] mb-3">6. Contacto para soporte y PQR</h2>
           <p>
             Escríbenos a <a href={`mailto:${SITE.email}`} class="underline underline-offset-4 hover:text-[#1E3A34]">{SITE.email}</a>
-            {' '}o por WhatsApp al <a href={SITE.phoneHref} class="underline underline-offset-4 tabular-nums hover:text-[#1E3A34]">{SITE.phoneDisplay}</a>.
+            {' '}o por WhatsApp al <a href={SITE.phoneHref} data-phone-link data-phone-text class="underline underline-offset-4 tabular-nums hover:text-[#1E3A34]">{SITE.phoneDisplay}</a>.
           </p>
         </section>
       </div>

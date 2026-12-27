@@ -24,6 +24,8 @@ import { SITE } from '../config/site';
       <div class="grid grid-cols-1 md:grid-cols-3 gap-8 py-10 border-b border-[#11221E]/14">
         <a
           href={`https://wa.me/${SITE.whatsapp}?text=Hola,%20me%20gustaria%20recibir%20informacion%20sobre%20Villa%20MCJ`}
+          data-wa-link
+          data-wa-message="Hola, me gustaría recibir información sobre Villa MCJ"
           target="_blank"
           rel="noopener noreferrer"
           class="group flex items-start gap-4"
@@ -33,22 +35,22 @@ import { SITE } from '../config/site';
             <h2 class="font-sans text-base font-medium text-[#11221E] group-hover:text-[#2A587D] transition-colors">
               WhatsApp directo
             </h2>
-            <p class="text-sm text-[#445651] mt-0.5 tabular-nums">{SITE.phoneDisplay}</p>
+            <p data-phone-text class="text-sm text-[#445651] mt-0.5 tabular-nums">{SITE.phoneDisplay}</p>
           </div>
         </a>
 
-        <a href={SITE.phoneHref} class="group flex items-start gap-4">
+        <a href={SITE.phoneHref} data-phone-link class="group flex items-start gap-4">
           <Phone size={20} class="mt-1 shrink-0 text-[#2A587D]" />
           <div>
             <h2 class="font-sans text-base font-medium text-[#11221E] group-hover:text-[#2A587D] transition-colors">
               Teléfono
             </h2>
-            <p class="text-sm text-[#445651] mt-0.5 tabular-nums">8:00 AM a 8:00 PM · {SITE.phoneDisplay}</p>
+            <p data-phone-text data-phone-prefix="8:00 AM a 8:00 PM · " class="text-sm text-[#445651] mt-0.5 tabular-nums">8:00 AM a 8:00 PM · {SITE.phoneDisplay}</p>
           </div>
         </a>
 
         <a
-          href="https://maps.app.goo.gl/search/Guamal+Meta"
+          href="https://maps.google.com/?q=Vereda+Las+Violetas+Guamal+Meta+Colombia"
           target="_blank"
           rel="noopener noreferrer"
           class="group flex items-start gap-4"
@@ -58,7 +60,7 @@ import { SITE } from '../config/site';
             <h2 class="font-sans text-base font-medium text-[#11221E] group-hover:text-[#2A587D] transition-colors">
               Ubicación
             </h2>
-            <p class="text-sm text-[#445651] mt-0.5">Guamal, Meta · Abrir en Google Maps</p>
+            <p class="text-sm text-[#445651] mt-0.5"><span data-address-text>{SITE.location}</span> · Abrir en Maps</p>
           </div>
         </a>
       </div>

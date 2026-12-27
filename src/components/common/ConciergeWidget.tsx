@@ -8,7 +8,8 @@ import { useStore } from '@nanostores/react';
 import { isBookingModalOpen, isMobileMenuOpen } from '../../store/uiStore';
 import { reservationStore } from '../../store/reservationStore';
 import { api, MOCK_PROPERTIES } from '../../services/api';
-import { SITE } from '../../config/site';
+import { publicSettings } from '../../store/settingsStore';
+import { buildWhatsAppUrl } from '../../utils/formatters';
 
 // Emil Kowalski & Apple Motion Tuning
 const springGentle = { type: 'spring' as const, stiffness: 320, damping: 28, mass: 0.8 };
@@ -34,23 +35,12 @@ export const ConciergeWidget: React.FC = () => {
 
   // Lead capture state
   const [guestName, setGuestName] = useState('');
-  const [waPhone, setWaPhone] = useState<string>(SITE.whatsapp);
-  const [welcomeMsg, setWelcomeMsg] = useState('Hola, quisiera asesoría para reservar en Villa MCJ.');
+  const liveSettings = useStore(publicSettings);
+  const waPhone = liveSettings.whatsappDigits;
+  const welcomeMsg = liveSettings.whatsappWelcomeMsg;
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollTimer = useRef<NodeJS.Timeout | null>(null);
-
-  // Fetch public settings from backend
-  useEffect(() => {
-    api.getPublicSettings().then(settings => {
-      if (settings.whatsapp_number) {
-        setWaPhone(settings.whatsapp_number.replace(/[^0-9]/g, ''));
-      }
-      if (settings.whatsapp_welcome_msg) {
-        setWelcomeMsg(settings.whatsapp_welcome_msg);
-      }
-    }).catch(console.error);
-  }, []);
 
   // Show floating trigger once past the opening hero (never auto-pop the toast over content/CTAs)
   useEffect(() => {
@@ -248,7 +238,7 @@ export const ConciergeWidget: React.FC = () => {
       console.warn('Inquiry background log error:', e);
     }
 
-    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+    const waUrl = buildWhatsAppUrl(waPhone, message);
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 

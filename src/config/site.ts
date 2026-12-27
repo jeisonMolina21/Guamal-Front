@@ -1,24 +1,23 @@
 /**
  * Datos de contacto y cumplimiento legal del sitio en un solo lugar.
- * Cambia PUBLIC_WHATSAPP_NUMBER, PUBLIC_RNT_NUMBER, PUBLIC_NIT o PUBLIC_LEGAL_NAME en .env.
+ * Los valores de WhatsApp y ubicación se sobrescriben automáticamente en vivo
+ * desde Configuración (/api/settings/public) mediante settingsStore.ts.
  */
-const raw = (import.meta.env.PUBLIC_WHATSAPP_NUMBER as string | undefined) ?? '573001234567';
-const digits = raw.replace(/\D/g, '');
+import { DEFAULT_BRAND_NAME, DEFAULT_EMAIL, DEFAULT_LOCATION } from '../utils/constants';
+import { buildPhoneHref, buildWhatsAppUrl, cleanPhoneDigits, formatPhoneDisplay } from '../utils/formatters';
 
-function format(d: string) {
-  // Colombia: +57 300 123 4567
-  if (d.startsWith('57') && d.length === 12) return `+57 ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}`;
-  return `+${d}`;
-}
+const raw = (import.meta.env.PUBLIC_WHATSAPP_NUMBER as string | undefined) ?? '573001234567';
+const digits = cleanPhoneDigits(raw);
 
 export const SITE = {
-  brandName: 'Villa MCJ',
-  legalName: (import.meta.env.PUBLIC_LEGAL_NAME as string | undefined)?.trim() || 'Villa MCJ',
+  brandName: DEFAULT_BRAND_NAME,
+  legalName: (import.meta.env.PUBLIC_LEGAL_NAME as string | undefined)?.trim() || DEFAULT_BRAND_NAME,
   nit: (import.meta.env.PUBLIC_NIT as string | undefined)?.trim() || '',
   rnt: (import.meta.env.PUBLIC_RNT_NUMBER as string | undefined)?.trim() || '',
-  email: 'reservas@villamcj.com',
+  email: DEFAULT_EMAIL,
   whatsapp: digits,
-  phoneDisplay: format(digits),
-  phoneHref: `tel:+${digits}`,
-  location: 'Guamal, Meta, Colombia',
+  whatsappUrl: buildWhatsAppUrl(digits),
+  phoneDisplay: formatPhoneDisplay(digits),
+  phoneHref: buildPhoneHref(digits),
+  location: DEFAULT_LOCATION,
 } as const;

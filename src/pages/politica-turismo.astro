@@ -17,7 +17,7 @@ import { SITE } from '../config/site';
         Turismo Responsable y Cumplimiento Normativo
       </h1>
       <p class="mt-4 text-sm text-[#11221E]/60">
-        {SITE.brandName} · {SITE.location}
+        {SITE.brandName} · <span data-address-text>{SITE.location}</span>
       </p>
 
       <div class="mt-10 space-y-8 text-[15px] leading-relaxed text-[#11221E]/85">
@@ -54,7 +54,7 @@ import { SITE } from '../config/site';
           </h2>
           <p>
             Establecimiento: <strong>{SITE.legalName}</strong><br />
-            Ubicación: {SITE.location}<br />
+            Ubicación: <span data-address-text>{SITE.location}</span><br />
             RNT: <strong>{SITE.rnt || 'En actualización — configurable mediante PUBLIC_RNT_NUMBER'}</strong>
             {SITE.nit && (
               <>

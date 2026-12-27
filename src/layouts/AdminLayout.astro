@@ -159,13 +159,11 @@ const currentPath = Astro.url.pathname;
 
     <script>
       import { API_URL } from '../services/api';
+      import { ROLE_META, isAdminRole, isStaffRole } from '../utils/constants';
 
-      const ROLE_LABELS: Record<string, string> = {
-        SUPERADMIN: 'Superadmin',
-        ADMINISTRADOR: 'Administrador',
-        RECEPCIONISTA: 'Recepcionista',
-        USUARIO: 'Huésped',
-      };
+      function getRoleLabel(role: string) {
+        return (ROLE_META as Record<string, { label: string }>)[role]?.label || role;
+      }
 
       function applyRoleUI(user: any) {
         const nameEl = document.getElementById('admin-user-name');
@@ -178,10 +176,10 @@ const currentPath = Astro.url.pathname;
         if (nameEl) nameEl.textContent = display;
         if (avatarEl) avatarEl.textContent = (display[0] || 'A').toUpperCase();
         if (rolePill && user?.role) {
-          rolePill.textContent = ROLE_LABELS[user.role] || user.role;
+          rolePill.textContent = getRoleLabel(user.role);
         }
 
-        const isAdmin = user?.role === 'SUPERADMIN' || user?.role === 'ADMINISTRADOR';
+        const isAdmin = isAdminRole(user?.role);
         document.querySelectorAll<HTMLElement>('[data-admin-only="true"]').forEach((el) => {
           el.classList.toggle('hidden', !isAdmin);
         });
@@ -194,7 +192,7 @@ const currentPath = Astro.url.pathname;
             roles.forEach((r) => {
               const opt = document.createElement('option');
               opt.value = r;
-              opt.textContent = ROLE_LABELS[r] || r;
+              opt.textContent = getRoleLabel(r);
               opt.className = 'text-gray-900';
               if (r === user.role) opt.selected = true;
               switcher.appendChild(opt);
@@ -251,7 +249,7 @@ const currentPath = Astro.url.pathname;
           }
           const data = await res.json();
           const role = data?.user?.role;
-          if (!['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(role)) {
+          if (!isStaffRole(role)) {
             location.replace('/');
             return;
           }

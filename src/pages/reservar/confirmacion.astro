@@ -31,13 +31,15 @@ import { SITE } from '../../config/site';
       <ul class="mt-10 border-y border-white/12 divide-y divide-white/10 text-left text-sm text-[#F6F3EC]/78">
         <li class="py-4">Revisa tu WhatsApp: nuestro anfitrión te compartirá el resumen.</li>
         <li class="py-4">Formaliza el abono del 50% para confirmar el bloqueo de la cabaña.</li>
-        <li class="py-4">Te esperamos en el sector campestre vía Humadea, Guamal, Meta.</li>
+        <li class="py-4">Te esperamos en <span data-address-text>{SITE.location}</span>.</li>
       </ul>
 
       <div class="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
         <a
           id="confirmation-wa-link"
           href={`https://wa.me/${SITE.whatsapp}?text=Hola,%20acabo%20de%20solicitar%20una%20reserva%20en%20Villa%20MCJ`}
+          data-wa-link
+          data-wa-message="Hola, acabo de solicitar una reserva en Villa MCJ"
           target="_blank"
           rel="noopener noreferrer"
           class="btn-editorial px-7 py-3.5 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] text-sm font-medium inline-flex items-center justify-center gap-2"
@@ -59,7 +61,9 @@ import { SITE } from '../../config/site';
   <Footer />
 </BaseLayout>
 
-<script define:vars={{ waNumber: SITE.whatsapp }}>
+<script>
+  import { applyLiveSettingsToDom } from '../../store/settingsStore';
+
   function hydrateConfirmation() {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('id') || params.get('code');
@@ -72,10 +76,8 @@ import { SITE } from '../../config/site';
       line.classList.remove('hidden');
     }
     if (wa) {
-      wa.setAttribute(
-        'href',
-        `https://wa.me/${waNumber}?text=${encodeURIComponent(`Hola, acabo de solicitar la reserva ${code} en Villa MCJ`)}`
-      );
+      wa.setAttribute('data-wa-message', `Hola, acabo de solicitar la reserva ${code} en Villa MCJ`);
+      applyLiveSettingsToDom();
     }
   }
   hydrateConfirmation();

@@ -80,34 +80,12 @@ import Footer from '../components/layout/Footer.astro';
 
 <script>
   import { API_URL } from '../services/api';
-
-  const ROLE_COPY: Record<string, { label: string; desc: string; accent: string }> = {
-    SUPERADMIN: {
-      label: 'Superadmin',
-      desc: 'Control total del sistema, usuarios, tarifas y configuración.',
-      accent: '#D49A3A',
-    },
-    ADMINISTRADOR: {
-      label: 'Administrador',
-      desc: 'Gestión de casas, reservas, huéspedes, pagos y reportes.',
-      accent: '#8FB8A2',
-    },
-    RECEPCIONISTA: {
-      label: 'Recepcionista',
-      desc: 'Reservas, calendario, huéspedes y registro de pagos.',
-      accent: '#A8C4D4',
-    },
-    USUARIO: {
-      label: 'Huésped',
-      desc: 'Consulta y seguimiento de tus reservas.',
-      accent: '#F6F3EC',
-    },
-  };
+  import { ROLE_META, isStaffRole } from '../utils/constants';
 
   function finishLogin(token: string, user: any) {
     localStorage.setItem('guamal_token', token);
     localStorage.setItem('guamal_user', JSON.stringify(user));
-    if (['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(user.role)) {
+    if (isStaffRole(user.role)) {
       window.location.href = '/admin';
     } else {
       window.location.href = '/';
@@ -156,7 +134,7 @@ import Footer from '../components/layout/Footer.astro';
 
       roleOptions.innerHTML = '';
       roles.forEach((role) => {
-        const info = ROLE_COPY[role] || { label: role, desc: '', accent: '#F6F3EC' };
+        const info = (ROLE_META as Record<string, { label: string; desc: string; accent: string }>)[role] || { label: role, desc: '', accent: '#F6F3EC' };
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className =

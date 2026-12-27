@@ -5,31 +5,7 @@ import { getAvailableCapacity } from '../../utils/bookingEngine';
 import { isBookingModalOpen } from '../../store/uiStore';
 import { ArrowRight, CalendarDays } from 'lucide-react';
 import { DateRangeCalendar } from './../booking/DateRangeCalendar';
-
-function getBogotaDateAhead(daysAhead = 1): string {
-  const base = new Date();
-  const bogotaToday = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(base);
-  const [y, m, d] = bogotaToday.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + daysAhead));
-  return dt.toISOString().slice(0, 10);
-}
-
-function formatShortDateEs(iso: string): string {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'Elegir fecha';
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.toLocaleDateString('es-CO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
+import { formatShortDateEs, getBogotaDateAhead } from '../../utils/formatters';
 
 export const BookingSearch: React.FC<{
   isModal?: boolean;

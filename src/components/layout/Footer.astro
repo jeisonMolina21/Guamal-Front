@@ -33,15 +33,15 @@ import { SITE } from '../../config/site';
       <div class="md:col-span-4">
         <h3 class="font-sans text-sm font-medium text-[#F6F3EC] mb-4">Contacto</h3>
         <ul class="space-y-3 text-sm text-[#F6F3EC]/70">
-          <li>Guamal, Meta, Colombia · a 45 minutos de Villavicencio</li>
+          <li data-address-text>{SITE.location}</li>
           <li>
-            <a href={SITE.phoneHref} class="tabular-nums hover:text-[#F6F3EC] transition-colors">
+            <a href={SITE.phoneHref} data-phone-link data-phone-text class="tabular-nums hover:text-[#F6F3EC] transition-colors">
               {SITE.phoneDisplay}
             </a>
           </li>
           <li>
-            <a href="mailto:reservas@villamcj.com" class="hover:text-[#F6F3EC] transition-colors">
-              reservas@villamcj.com
+            <a href={`mailto:${SITE.email}`} class="hover:text-[#F6F3EC] transition-colors">
+              {SITE.email}
             </a>
           </li>
         </ul>
@@ -66,7 +66,8 @@ import { SITE } from '../../config/site';
             <Facebook size={16} />
           </a>
           <a
-            href={`https://wa.me/${SITE.whatsapp}`}
+            href={SITE.whatsappUrl}
+            data-wa-link
             target="_blank"
             rel="noopener noreferrer"
             aria-label="WhatsApp"
