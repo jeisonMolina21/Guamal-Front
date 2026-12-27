@@ -38,9 +38,9 @@ export const ConciergeWidget: React.FC = () => {
   useEffect(() => {
     if (!isOpen || liveProperties.length > 0) return;
     let alive = true;
-    api.getProperties().then((list) => {
+    api.checkAvailability().then((list) => {
       if (alive && list.length > 0) {
-        setLiveProperties(list.filter((p) => p.isActive !== false));
+        setLiveProperties(list);
       }
     }).catch(() => {});
     return () => { alive = false; };
