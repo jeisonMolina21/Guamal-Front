@@ -149,6 +149,12 @@ export const ConciergeWidget: React.FC = () => {
       reservationStore.setKey('selectedPropertyIds', '');
       reservationStore.setKey('selectedPropertyId', String(payload.propertyId));
     }
+    if (payload?.checkIn) {
+      reservationStore.setKey('checkInDate', String(payload.checkIn));
+    }
+    if (payload?.checkOut) {
+      reservationStore.setKey('checkOutDate', String(payload.checkOut));
+    }
     if (payload?.guests) {
       reservationStore.setKey('guestsCount', String(payload.guests));
     }
@@ -406,7 +412,7 @@ export const ConciergeWidget: React.FC = () => {
                               <p className="font-display-serif text-sm text-[#F6F3EC] leading-tight truncate">
                                 {card.title}
                               </p>
-                              <p className="text-[11px] text-[#F6F3EC]/65 truncate mt-0.5">
+                              <p className="text-[11px] text-[#F6F3EC]/65 leading-snug line-clamp-2 mt-0.5">
                                 {card.subtitle}
                               </p>
                               {typeof card.pricePerNight === 'number' && card.pricePerNight > 0 && (
