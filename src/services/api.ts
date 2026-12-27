@@ -84,7 +84,7 @@ export const MOCK_PROPERTIES: Property[] = [
     maxGuests: 5,
     bedrooms: 2,
     bathrooms: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=1400&auto=format&fit=crop'
+    imageUrl: '/images/cabin-saman.jpg'
   },
   {
     id: '33333333-3333-3333-3333-333333333333',
@@ -96,7 +96,7 @@ export const MOCK_PROPERTIES: Property[] = [
     maxGuests: 6,
     bedrooms: 3,
     bathrooms: 2,
-    imageUrl: 'https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?q=80&w=1400&auto=format&fit=crop'
+    imageUrl: '/images/cabin-moriche.jpg'
   },
   {
     id: '44444444-4444-4444-4444-444444444444',
@@ -108,7 +108,7 @@ export const MOCK_PROPERTIES: Property[] = [
     maxGuests: 4,
     bedrooms: 2,
     bathrooms: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1587061949409-02df41d5e562?q=80&w=1400&auto=format&fit=crop'
+    imageUrl: '/images/cabin-guayacan.jpg'
   },
   {
     id: '55555555-5555-5555-5555-555555555555',
@@ -120,7 +120,7 @@ export const MOCK_PROPERTIES: Property[] = [
     maxGuests: 2,
     bedrooms: 1,
     bathrooms: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1510798831971-661eb04b3739?q=80&w=1400&auto=format&fit=crop'
+    imageUrl: '/images/cabin-yarumo.jpg'
   },
   {
     id: '66666666-6666-6666-6666-666666666666',
@@ -132,7 +132,7 @@ export const MOCK_PROPERTIES: Property[] = [
     maxGuests: 8,
     bedrooms: 4,
     bathrooms: 2,
-    imageUrl: 'https://images.unsplash.com/photo-1542314831-c5a4d40715af?q=80&w=1400&auto=format&fit=crop'
+    imageUrl: '/images/cabin-palma-real.jpg'
   }
 ];
 

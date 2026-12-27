@@ -2,107 +2,84 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { Navbar } from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer.astro';
-import { Waves, Flame, Leaf, Compass, Sparkles, ArrowRight } from 'lucide-astro';
 
 const experiences = [
   {
-    title: "Piscina & Solárium entre Palmeras",
-    tagline: "Frescura & Calma",
-    description: "Nuestra piscina es un remanso de agua cristalina rodeada de jardines nativos. Diseñada para refrescarse durante las tardes soleadas del piedemonte y descansar en cómodas tumbonas con sombra natural.",
-    image: "https://images.unsplash.com/photo-1540541338287-41700207dee6?q=80&w=1200&auto=format&fit=crop",
-    detail: "Zona húmeda privada • Apta para familias y niños"
+    title: 'Piscina y solárium entre cítricos',
+    description:
+      'Un remanso de agua cristalina enmarcado en piedra natural. Tumbonas tejidas, sombra fresca y silencio durante las tardes soleadas del piedemonte.',
+    image: '/images/experience-pool.jpg',
+    detail: 'Zona húmeda privada apta para familias y niños',
   },
   {
-    title: "Asados Criollos en el Kiosco BBQ",
-    tagline: "Tradición Llanera",
-    description: "Instalaciones completamente equipadas para preparar cortes al carbón o leña. El punto de reunión perfecto para compartir historias, carnes asadas y sobremesas sin afán al caer la tarde.",
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=1200&auto=format&fit=crop",
-    detail: "Parrilla campestre • Mesas amplias al aire libre"
+    title: 'Asados criollos bajo la pérgola',
+    description:
+      'Parrilla de ladrillo equipada para preparar cortes al carbón o leña. Un lugar cálido para compartir sobremesas largas al caer la noche.',
+    image: '/images/gallery-bbq.jpg',
+    detail: 'Pérgola iluminada y comedor amplio al aire libre',
   },
   {
-    title: "Tardes de Hamaca & Brisa Pura",
-    tagline: "Desconexión Consciente",
-    description: "Siente la brisa continua que desciende de la cordillera al atardecer. Cada cabaña cuenta con corredores exteriores con hamacas dobles tradicionales para leer, meditar o tomar una siesta reparadora.",
-    image: "https://images.unsplash.com/photo-1588880331179-bc9b93a8cb65?q=80&w=1200&auto=format&fit=crop",
-    detail: "Hamacas tejidas dobles • Silencio y cantos de aves"
+    title: 'Tardes de hamaca y brisa fresca',
+    description:
+      'Cada cabaña tiene corredor en sombra para recibir el aire que baja de la cordillera. El espacio ideal para leer, escuchar aves o descansar sin horario.',
+    image: '/images/cabin-guayacan.jpg',
+    detail: 'Hamacas de algodón tejidas en porches cubiertos',
   },
   {
-    title: "Balnearios y Pozos de Río Humadea",
-    tagline: "A 10 min de Villa MCJ",
-    description: "A solo diez minutos en vehículo se encuentran las aguas transparentes y templadas de Río Humadea, sus balnearios naturales de piedra y quioscos gastronómicos donde degustar sancocho criollo y pescado fresco.",
-    image: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?q=80&w=1200&auto=format&fit=crop",
-    detail: "Aguas del Sumapaz • Paseos de olla tradicionales"
-  }
+    title: 'Pozos cristalinos del río Humadea',
+    description:
+      'A diez minutos en vehículo te esperan las aguas limpias y templadas que nacen en el Sumapaz, con riberas de piedra y cocina típica junto al río.',
+    image: '/images/gallery-river.jpg',
+    detail: 'A diez minutos de Villa MCJ por vía pavimentada',
+  },
 ];
 ---
 
-<BaseLayout title="Experiencia | Villa MCJ">
+<BaseLayout title="Experiencias">
   <Navbar client:load tone="light" />
 
-  <main class="flex-grow pt-32 pb-28 bg-[#FAF7F2]">
-    
-    <!-- Header -->
-    <div class="max-w-4xl mx-auto px-6 sm:px-8 text-center mb-24">
-      <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#142723]/5 border border-[#142723]/10 text-[#142723] text-xs font-bold uppercase tracking-[0.16em] mb-4">
-        <Sparkles size={13} class="text-[#C69A59]" />
-        La Experiencia en Villa MCJ
-      </span>
-      <h1 class="text-4xl sm:text-6xl font-serif font-bold text-[#142723] leading-[1.08] tracking-tight mb-6">
-        Tiempo para contemplar, <br />
-        <span class="font-editorial-italic font-normal text-[#1E3A34]">descansar y reencontrarse.</span>
-      </h1>
-      <p class="text-base sm:text-lg text-gray-600 font-light max-w-2xl mx-auto leading-relaxed">
-        Lejos del ruido urbano y las pantallas. En Villa MCJ cada momento está pensado para que disfrutes del sol, el agua pura y la calidez llanera.
-      </p>
-    </div>
+  <main class="flex-grow pt-32 sm:pt-40 pb-28 bg-[#F6F3EC] text-[#11221E]">
+    <div class="max-w-[1440px] mx-auto px-6 sm:px-12 lg:px-16">
+      <header class="max-w-3xl pb-16 sm:pb-24 border-b border-[#11221E]/14" data-reveal>
+        <h1 class="font-display-serif text-[clamp(2.8rem,6.5vw,5.6rem)] font-light leading-[0.98] tracking-[-0.035em]">
+          Tiempo para contemplar, descansar y reencontrarse
+        </h1>
+        <p class="mt-6 text-base sm:text-lg text-[#445651] max-w-2xl leading-relaxed">
+          Lejos del ritmo acelerado y las pantallas. Cada espacio de Villa MCJ invita a disfrutar el agua clara, el sol suave y la calidez llanera.
+        </p>
+      </header>
 
-    <!-- Editorial Staggered Feed -->
-    <div class="max-w-6xl mx-auto px-6 sm:px-8 space-y-24">
-      {experiences.map((exp, idx) => (
-        <article class={`grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center ${idx % 2 === 1 ? 'lg:flex-row-reverse' : ''}`}>
-          
-          <div class={`lg:col-span-7 relative rounded-3xl overflow-hidden shadow-xl border border-[#C4B9A7]/30 group ${idx % 2 === 1 ? 'lg:order-2' : ''}`}>
-            <div class="aspect-[16/11] overflow-hidden">
-              <img 
-                src={exp.image} 
-                alt={exp.title} 
-                class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-103"
-                loading="lazy"
+      <div class="divide-y divide-[#11221E]/12">
+        {experiences.map((exp, idx) => (
+          <article class="py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+            <div
+              class={`lg:col-span-7 rounded-2xl overflow-hidden bg-[#11221E]/10 aspect-[16/10] ${idx % 2 === 1 ? 'lg:order-2' : ''}`}
+              data-curtain
+            >
+              <img
+                src={exp.image}
+                alt={exp.title}
+                class="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:scale-[1.03]"
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding="async"
               />
-              <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
             </div>
 
-            <div class="absolute top-5 left-5">
-              <span class="px-3.5 py-1 rounded-full bg-[#142723]/85 backdrop-blur-md text-white text-[11px] font-bold uppercase tracking-wider">
-                {exp.tagline}
-              </span>
-            </div>
-          </div>
-
-          <div class={`lg:col-span-5 space-y-6 ${idx % 2 === 1 ? 'lg:order-1' : ''}`}>
-            <div>
-              <span class="text-xs font-bold uppercase tracking-[0.2em] text-[#C69A59]">
-                0{idx + 1} • Experiencia
-              </span>
-              <h2 class="text-3xl sm:text-4xl font-serif font-bold text-[#142723] mt-1">
+            <div class={`lg:col-span-5 ${idx % 2 === 1 ? 'lg:order-1' : ''}`} data-reveal>
+              <h2 class="font-display-serif text-3xl sm:text-5xl font-light tracking-[-0.03em] text-[#11221E]">
                 {exp.title}
               </h2>
+              <p class="mt-4 text-base text-[#445651] leading-relaxed">
+                {exp.description}
+              </p>
+              <p class="mt-6 pt-5 border-t border-[#11221E]/12 text-sm text-[#11221E] font-medium">
+                {exp.detail}
+              </p>
             </div>
-
-            <p class="text-sm sm:text-base text-gray-600 font-light leading-relaxed">
-              {exp.description}
-            </p>
-
-            <div class="pt-4 border-t border-gray-200/70 text-xs font-semibold text-[#1E3A34] flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-[#C69A59]"></span>
-              <span>{exp.detail}</span>
-            </div>
-          </div>
-
-        </article>
-      ))}
+          </article>
+        ))}
+      </div>
     </div>
-
   </main>
 
   <Footer />

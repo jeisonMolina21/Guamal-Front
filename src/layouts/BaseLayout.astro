@@ -6,27 +6,34 @@ import { ConciergeWidget } from '../components/common/ConciergeWidget';
 import { AuthModal } from '../components/auth/AuthModal';
 
 interface Props {
-	title: string;
-	description?: string;
+  title: string;
+  description?: string;
 }
 
-const { title, description = "Casas privadas, tranquilidad y una experiencia para disfrutar sin afán en Guamal, Meta." } = Astro.props;
+const {
+  title,
+  description = 'Cabañas privadas, brisa del piedemonte y descanso sin afán en Guamal, Meta.'
+} = Astro.props;
 ---
 
 <!doctype html>
-<html lang="es" class="scroll-smooth">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="description" content="Villa MCJ - Cabañas campestres privadas, descanso y naturaleza llanera en Guamal, Meta." />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="description" content={description} />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EC" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A110F" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,300;1,6..72,400;1,6..72,500;1,6..72,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
     <meta name="generator" content={Astro.generator} />
-    <title>{title} | Villa MCJ - Guamal, Meta</title>
+    <title>{title} | Villa MCJ</title>
 
-    {/* OpenGraph & Social Cards */}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={`${title} | Villa MCJ`} />
     <meta property="og:description" content={description} />
@@ -37,40 +44,44 @@ const { title, description = "Casas privadas, tranquilidad y una experiencia par
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content="/hero-cabanas.jpg" />
 
-    {/* Structured Data: Schema.org LodgingBusiness */}
-    <script type="application/ld+json" is:inline set:html={JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "LodgingBusiness",
-      "name": "Villa MCJ",
-      "description": "Refugio campestre y cabañas bioclimáticas a orillas del río Humadea en Guamal, Meta, Colombia.",
-      "image": "/hero-cabanas.jpg",
-      "address": {
-        "@type": "PostalAddress",
-        "addressLocality": "Guamal",
-        "addressRegion": "Meta",
-        "addressCountry": "CO"
-      },
-      "geo": {
-        "@type": "GeoCoordinates",
-        "latitude": 4.0744,
-        "longitude": -73.7661
-      },
-      "priceRange": "COP 165.000 - 320.000"
-    })} />
+    <script
+      type="application/ld+json"
+      is:inline
+      set:html={JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'LodgingBusiness',
+        name: 'Villa MCJ',
+        description: 'Refugio campestre y cabañas privadas a orillas del río Humadea en Guamal, Meta, Colombia.',
+        image: '/hero-cabanas.jpg',
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: 'Guamal',
+          addressRegion: 'Meta',
+          addressCountry: 'CO'
+        },
+        geo: {
+          '@type': 'GeoCoordinates',
+          latitude: 4.0744,
+          longitude: -73.7661
+        },
+        priceRange: 'COP 165.000 - 320.000'
+      })}
+    />
 
     <ClientRouter />
   </head>
-  <body class="bg-guamal-cream text-guamal-text antialiased min-h-screen flex flex-col font-sans">
+  <body class="bg-[var(--color-morning-linen)] text-[var(--color-forest-deep)] antialiased min-h-screen flex flex-col font-sans">
+    <div class="scroll-progress-bar" aria-hidden="true"></div>
+
     <slot />
-    
+
     <BookingModal client:load />
     <ConciergeWidget client:load />
     <AuthModal client:load />
 
     <script>
-      // Entrada única y discreta: los elementos [data-reveal] aparecen una sola vez al entrar en pantalla.
       function initReveal() {
-        const els = document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)');
+        const els = document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in), [data-curtain]:not(.is-in)');
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (reduce || !('IntersectionObserver' in window)) {
           els.forEach((el) => el.classList.add('is-in'));
@@ -85,7 +96,7 @@ const { title, description = "Casas privadas, tranquilidad y una experiencia par
               }
             }
           },
-          { rootMargin: '0px 0px -12% 0px', threshold: 0.15 }
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.1 }
         );
         els.forEach((el) => io.observe(el));
       }

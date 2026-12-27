@@ -1,90 +1,68 @@
-/**
- * @fileoverview Colección de Estancias - Escena 3
- * @description Escaparate cinematográfico full-bleed de las 6 cabañas de Villa MCJ.
- * Opera de forma autónoma con animación CSS (.cabin-progress), transición por máscara de
- * cortina arquitectónica (clip-path wipe), pausa automática fuera de pantalla y por pestaña,
- * precarga de imágenes contiguas y soporte WCAG para movimiento reducido.
- * @module Scene3Cabanas
- */
-
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { MOCK_PROPERTIES } from '../../services/api';
-import type { Property } from '../../services/api';
+import { MOCK_PROPERTIES, type Property } from '../../services/api';
 import { isBookingModalOpen } from '../../store/uiStore';
 import { reservationStore } from '../../store/reservationStore';
 
-// Diccionario editorial por cabaña. Clave: nombre en minúsculas (estable entre datos locales y backend; los ids no lo son).
-const CABIN_EDITORIAL_META: Record<string, { italicWord: string; restWord: string; microEssence: string; specs: string }> = {
+const CABIN_COPY: Record<string, { essence: string; specs: string }> = {
   'casa ceiba': {
-    italicWord: 'Ceiba',
-    restWord: 'Casa',
-    microEssence: 'Frente al solárium y piscina. Captura la brisa fresca del piedemonte al atardecer.',
-    specs: '4 Huéspedes · 2 Alcobas · 1 Baño'
+    essence: 'Frente al sendero de piedra y el jardín cítrico. Brisa constante de cordillera.',
+    specs: '4 huéspedes · 2 alcobas · 1 baño',
   },
   'casa samán': {
-    italicWord: 'Samán',
-    restWord: 'Casa',
-    microEssence: 'Ventilación bioclimática cruzada con sala abierta y vista al jardín autóctono.',
-    specs: '5 Huéspedes · 2 Alcobas · 1 Baño'
+    essence: 'Puertas corredizas abiertas al verde con ventilación cruzada y terraza en sombra.',
+    specs: '5 huéspedes · 2 alcobas · 1 baño',
   },
   'casa moriche': {
-    italicWord: 'Moriche',
-    restWord: 'Casa',
-    microEssence: 'Estancia insignia con kiosco asador BBQ privado y terraza mirador panorámica.',
-    specs: '6 Huéspedes · 3 Alcobas · 2 Baños'
+    essence: 'Nuestra estancia insignia con pérgola BBQ privada y palmas de moriche al atardecer.',
+    specs: '6 huéspedes · 3 alcobas · 2 baños',
   },
   'cabaña guayacán': {
-    italicWord: 'Guayacán',
-    restWord: 'Cabaña',
-    microEssence: 'Rodeada de sombra natural de palmas de moriche y canto de aves al alba.',
-    specs: '4 Huéspedes · 2 Alcobas · 1 Baño'
+    essence: 'Porche con hamacas de algodón entre guayacanes en flor y canto de aves al alba.',
+    specs: '4 huéspedes · 2 alcobas · 1 baño',
   },
   'suite yarumo': {
-    italicWord: 'Yarumo',
-    restWord: 'Suite',
-    microEssence: 'Espacio boutique íntimo para parejas con deck de solárium y silencio absoluto.',
-    specs: '2 Huéspedes · 1 Suite King · 1 Baño'
+    essence: 'Deck privado en madera frente a la neblina del piedemonte, ideal para parejas.',
+    specs: '2 huéspedes · 1 suite king · 1 baño',
   },
   'refugio palma real': {
-    italicWord: 'Palma Real',
-    restWord: 'Refugio',
-    microEssence: 'Gran formato familiar con doble terraza y senderos directos al bosque.',
-    specs: '8 Huéspedes · 4 Alcobas · 2 Baños'
-  }
+    essence: 'Doble terraza cubierta y comedor exterior para encuentros familiares amplios.',
+    specs: '8 huéspedes · 4 alcobas · 2 baños',
+  },
 };
 
+const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
+
 export function Scene3Cabanas() {
-  const [properties] = useState<Property[]>(MOCK_PROPERTIES);
+  const properties = MOCK_PROPERTIES;
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [direction, setDirection] = useState(1); // 1 = forward (right to left), -1 = backward
+  const [direction, setDirection] = useState(1);
   const [manualPause, setManualPause] = useState(false);
   const [hovering, setHovering] = useState(false);
   const [inView, setInView] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
+
   const sectionRef = useRef<HTMLElement>(null);
-  // El avance corre solo si el usuario no lo pausó, no está encima, la sección se ve y la pestaña está activa.
-  const running = !manualPause && !hovering && inView && tabVisible;
+  const pointerStartRef = useRef<{ x: number; t: number } | null>(null);
+  const reduce = useReducedMotion();
 
   const totalCabins = properties.length;
-  const currentCabin = properties[currentIndex];
-  const meta = CABIN_EDITORIAL_META[currentCabin.name.trim().toLowerCase()] || {
-    italicWord: currentCabin.name,
-    restWord: 'Estancia',
-    microEssence: currentCabin.description.slice(0, 75),
-    specs: `${currentCabin.capacity} Huéspedes`
+  const currentCabin: Property = properties[currentIndex];
+  const copy = CABIN_COPY[currentCabin.name.trim().toLowerCase()] ?? {
+    essence: currentCabin.description,
+    specs: `${currentCabin.capacity} huéspedes`,
   };
 
-  const nextCabin = useCallback(() => {
-    setDirection(1);
-    setCurrentIndex((prev) => (prev + 1) % totalCabins);
-  }, [totalCabins]);
+  const running = !manualPause && !hovering && inView && tabVisible && !reduce;
 
-  const prevCabin = useCallback(() => {
-    setDirection(-1);
-    setCurrentIndex((prev) => (prev - 1 + totalCabins) % totalCabins);
-  }, [totalCabins]);
+  const go = useCallback(
+    (delta: number) => {
+      setDirection(delta >= 0 ? 1 : -1);
+      setCurrentIndex((prev) => (prev + delta + totalCabins) % totalCabins);
+    },
+    [totalCabins]
+  );
 
   const selectCabin = (index: number) => {
     if (index === currentIndex) return;
@@ -92,21 +70,23 @@ export function Scene3Cabanas() {
     setCurrentIndex(index);
   };
 
-  // Visibilidad de la sección y de la pestaña (pausa el avance cuando nadie lo mira).
   useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
-    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.35 });
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.3 }
+    );
     io.observe(el);
-    const onVisibility = () => setTabVisible(!document.hidden);
-    document.addEventListener('visibilitychange', onVisibility);
+    const onVis = () => setTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       io.disconnect();
-      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('visibilitychange', onVis);
     };
   }, []);
 
-  // Precarga de la cabaña anterior y la siguiente: el wipe nunca revela una foto sin cargar.
+  // Preload neighbor cabin images so curtain wipes never flash blank
   useEffect(() => {
     if (totalCabins < 2) return;
     [(currentIndex + 1) % totalCabins, (currentIndex - 1 + totalCabins) % totalCabins].forEach((i) => {
@@ -116,275 +96,240 @@ export function Scene3Cabanas() {
     });
   }, [currentIndex, properties, totalCabins]);
 
-  const handleBookCabin = (propertyId: string) => {
-    reservationStore.setKey('selectedPropertyId', propertyId);
-    isBookingModalOpen.set(true);
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button, a')) return;
+    pointerStartRef.current = { x: e.clientX, t: Date.now() };
   };
 
-  // "Villa completa" no es una cabaña: se abre el motor sin preseleccionar ninguna.
-  const handleBookVilla = () => {
-    reservationStore.setKey('selectedPropertyId', '');
-    isBookingModalOpen.set(true);
-  };
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0
-    }).format(price);
-  };
-
-  const shouldReduceMotion = useReducedMotion();
-
-  // Kinetic architectural curtain wipe mask variants (with WCAG reduced motion support)
-  const wipeVariants = {
-    enter: (dir: number) => ({
-      clipPath: shouldReduceMotion 
-        ? 'inset(0% 0% 0% 0%)' 
-        : (dir > 0 ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)'),
-      scale: shouldReduceMotion ? 1.0 : 1.05,
-      opacity: shouldReduceMotion ? 0 : 1,
-      zIndex: 20
-    }),
-    center: {
-      clipPath: 'inset(0% 0% 0% 0%)',
-      scale: 1.0,
-      opacity: 1,
-      zIndex: 20,
-      transition: {
-        clipPath: { duration: shouldReduceMotion ? 0.2 : 0.38, ease: [0.22, 1, 0.36, 1] },
-        scale: { duration: shouldReduceMotion ? 0.2 : 0.42, ease: [0.22, 1, 0.36, 1] },
-        opacity: { duration: 0.25 }
-      }
-    },
-    exit: (dir: number) => ({
-      scale: shouldReduceMotion ? 1.0 : 0.98,
-      opacity: shouldReduceMotion ? 0 : 0.6,
-      zIndex: 10,
-      transition: {
-        duration: shouldReduceMotion ? 0.18 : 0.32,
-        ease: [0.22, 1, 0.36, 1]
-      }
-    })
-  };
-
-  // Content stagger transitions (sub-300ms, zero lag)
-  const contentVariants = {
-    initial: { opacity: 0, y: 16 },
-    animate: { 
-      opacity: 1, 
-      y: 0, 
-      transition: { duration: 0.32, delay: 0.04, ease: [0.22, 1, 0.36, 1] } 
-    },
-    exit: { 
-      opacity: 0, 
-      y: -10, 
-      transition: { duration: 0.20, ease: [0.22, 1, 0.36, 1] } 
+  const handlePointerUp = (e: React.PointerEvent) => {
+    const start = pointerStartRef.current;
+    pointerStartRef.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dt = Math.max(1, Date.now() - start.t);
+    const velocity = Math.abs(dx) / dt;
+    if (Math.abs(dx) > 56 || velocity > 0.32) {
+      go(dx < 0 ? 1 : -1);
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight') go(1);
+    if (e.key === 'ArrowLeft') go(-1);
+  };
+
+  const handleBookCabin = (id: string) => {
+    reservationStore.setKey('selectedPropertyId', id);
+    isBookingModalOpen.set(true);
+  };
+
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      maximumFractionDigits: 0,
+    }).format(price);
+
+  const wipeVariants = {
+    enter: (dir: number) => ({
+      clipPath: reduce
+        ? 'inset(0% 0% 0% 0%)'
+        : dir > 0
+          ? 'inset(0% 0% 0% 100%)'
+          : 'inset(0% 100% 0% 0%)',
+      transform: reduce ? 'scale(1)' : 'scale(1.06)',
+      opacity: reduce ? 0 : 1,
+      zIndex: 20,
+    }),
+    center: {
+      clipPath: 'inset(0% 0% 0% 0%)',
+      transform: 'scale(1)',
+      opacity: 1,
+      zIndex: 20,
+      transition: {
+        clipPath: { duration: reduce ? 0.2 : 0.62, ease: EDITORIAL_EASE },
+        transform: { duration: reduce ? 0.2 : 0.72, ease: EDITORIAL_EASE },
+        opacity: { duration: 0.25 },
+      },
+    },
+    exit: () => ({
+      transform: reduce ? 'scale(1)' : 'scale(0.97)',
+      opacity: reduce ? 0 : 0.45,
+      zIndex: 10,
+      transition: { duration: reduce ? 0.18 : 0.5, ease: EDITORIAL_EASE },
+    }),
+  };
+
+  const contentVariants = {
+    initial: { opacity: 0, transform: reduce ? 'translate3d(0, 0, 0)' : 'translate3d(0, 14px, 0)' },
+    animate: {
+      opacity: 1,
+      transform: 'translate3d(0, 0, 0)',
+      transition: { duration: 0.36, delay: 0.08, ease: EDITORIAL_EASE },
+    },
+    exit: {
+      opacity: 0,
+      transform: reduce ? 'translate3d(0, 0, 0)' : 'translate3d(0, -10px, 0)',
+      transition: { duration: 0.2, ease: EDITORIAL_EASE },
+    },
+  };
+
   return (
-    <section 
-      id="alojamiento"
-      ref={sectionRef}
-      // Normal single-screen height: independent of vertical scroll!
-      className="relative h-screen min-h-[680px] w-full overflow-hidden bg-[#070A09] text-[#F4F0E8] select-none"
-      onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering(true)}
-      onPointerLeave={() => setHovering(false)}
-    >
-      {/* 
-        FULL-BLEED BACKGROUND STAGE WITH CLIP-PATH WIPE MASK
-      */}
-      <div className="absolute inset-0 w-full h-full">
-        <AnimatePresence custom={direction} initial={false}>
-          <motion.div
-            key={currentCabin.id}
-            custom={direction}
-            variants={wipeVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            className="absolute inset-0 w-full h-full will-change-[clip-path,transform]"
-          >
-            <img
-              src={currentCabin.imageUrl}
-              alt={currentCabin.name}
-              className="w-full h-full object-cover object-center"
-              loading="eager"
-            />
-
-            {/* Architectural Cinematographic Gradient Vignette for Contrast */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#070A09] via-[#070A09]/30 to-[#070A09]/50 pointer-events-none" />
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      {/* 
-        EDITORIAL HUD / TOP BAR & NAVIGATION (Always clear and accessible)
-      */}
-      <div className="absolute inset-0 z-30 flex flex-col justify-between p-6 sm:p-12 lg:p-16 pointer-events-none">
-        
-        {/* Top Minimal Header & Autoplay Status */}
-        <div className="flex items-center justify-between text-[11px] font-sans tracking-[0.25em] uppercase text-white/70 pt-8 sm:pt-4">
-          <div className="flex items-center gap-3">
-            <span>Colección de Estancias</span>
-          </div>
-
-          <div className="flex items-center gap-4 sm:gap-6 pointer-events-auto">
-            {/* Auto indicator pill */}
-            <button
-              onClick={() => setManualPause(!manualPause)}
-              className="flex items-center gap-2 py-1 px-3 rounded-full bg-black/50 border border-white/10 text-white/60 hover:text-white transition-colors cursor-pointer text-[10px]"
-              title={manualPause ? "Reanudar auto-avance" : "Pausar auto-avance"}
-              aria-label={manualPause ? "Reanudar auto-avance" : "Pausar auto-avance"}
-            >
-              {manualPause ? <Play size={10} /> : <Pause size={10} />}
-              <span className="hidden sm:inline">{manualPause ? "Pausado" : "Auto-avance"}</span>
-            </button>
-
-            {/* Current Index */}
-            <span className="font-mono text-xs text-white/80">
-              {String(currentIndex + 1).padStart(2, '0')} / {String(totalCabins).padStart(2, '0')}
-            </span>
-          </div>
-        </div>
-
-        {/* 
-          CENTRAL/BOTTOM EDITORIAL INFORMATION: Zero Cards, Pure Architecture
-        */}
-        <div className="max-w-4xl pb-16 sm:pb-8">
-          <AnimatePresence mode="wait">
+    <MotionConfig reducedMotion="user">
+      <section
+        id="alojamiento"
+        ref={sectionRef}
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering(true)}
+        onPointerLeave={() => setHovering(false)}
+        aria-label="Cabañas de Villa MCJ"
+        style={{ touchAction: 'pan-y' }}
+        className="relative min-h-[680px] h-[min(92svh,880px)] w-full max-w-[1440px] mx-auto rounded-[28px] sm:rounded-[38px] overflow-hidden bg-[#0A110F] text-[#F6F3EC] outline-none shadow-[0_24px_70px_-30px_rgba(10,17,15,0.35)]"
+      >
+        {/* Full-bleed directional curtain wipe stage */}
+        <div className="absolute inset-0" data-cursor="Desliza">
+          <AnimatePresence custom={direction} initial={false}>
             <motion.div
               key={currentCabin.id}
-              variants={contentVariants}
-              initial="initial"
-              animate="animate"
+              custom={direction}
+              variants={wipeVariants}
+              initial="enter"
+              animate="center"
               exit="exit"
+              className="absolute inset-0 will-change-[clip-path,transform]"
             >
-              {/* Top Numeral + Price in Clean Grotesque */}
-              <div className="flex items-baseline gap-4 sm:gap-6 mb-3 sm:mb-4">
-                <span className="font-mono text-xs sm:text-sm tracking-[0.28em] text-[#F4F0E8]/70">
-                  N° {String(currentIndex + 1).padStart(2, '0')}
-                </span>
-                <span className="h-px w-8 bg-[#F4F0E8]/30 inline-block self-center" />
-                <span className="font-mono text-base sm:text-xl text-[#F4F0E8] tracking-tight">
-                  {formatPrice(currentCabin.pricePerNight)}
-                  <span className="text-xs sm:text-sm text-[#F4F0E8]/60 font-sans tracking-normal ml-1.5 font-light">
-                    / noche
-                  </span>
-                </span>
-              </div>
-
-              {/* Monumental Headline: Display Serif with Roman + Italic */}
-              <h2 className="text-[clamp(3.2rem,7.5vw,7.8rem)] font-display-serif font-light text-[#F4F0E8] leading-[0.92] tracking-tight mb-4 sm:mb-6">
-                {meta.restWord}{' '}
-                <span className="font-editorial-italic font-normal text-[#F4F0E8]">
-                  {meta.italicWord}
-                </span>
-              </h2>
-
-              {/* Micro Essence: Max 12 words */}
-              <p className="text-sm sm:text-lg text-[#F4F0E8]/85 font-light max-w-xl leading-relaxed mb-6 sm:mb-8 font-sans">
-                {meta.microEssence}
-              </p>
-
-              {/* Actions & Specs Capsule */}
-              <div className="flex flex-wrap items-center gap-4 sm:gap-8 pointer-events-auto">
-                
-                {/* Minimalist Specs */}
-                <div className="text-xs sm:text-sm font-sans tracking-[0.16em] uppercase text-[#F4F0E8]/65 border-l border-white/25 pl-4 py-0.5">
-                  {meta.specs}
-                </div>
-
-                {/* Apple-grade Snappy Action Button */}
-                <motion.button
-                  whileHover={{ scale: 1.03, x: 2 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                  onClick={() => handleBookCabin(currentCabin.id)}
-                  className="px-6 py-3.5 sm:px-8 sm:py-4 rounded-full bg-[#F4F0E8] hover:bg-white text-[#12201C] font-semibold text-xs sm:text-sm tracking-wide uppercase transition-colors shadow-[0_15px_35px_rgba(0,0,0,0.4)] flex items-center gap-3 cursor-pointer"
-                >
-                  <span>Reservar {currentCabin.name}</span>
-                  <ArrowRight size={15} />
-                </motion.button>
-
-                {/* Arrows Navigation */}
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={prevCabin}
-                    aria-label="Cabaña anterior"
-                    className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
-                  >
-                    <ChevronLeft size={18} />
-                  </button>
-                  <button
-                    onClick={nextCabin}
-                    aria-label="Cabaña siguiente"
-                    className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
-                  >
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
-
-              </div>
+              <img
+                src={currentCabin.imageUrl}
+                alt={currentCabin.name}
+                draggable={false}
+                className="w-full h-full object-cover object-center select-none"
+                loading="eager"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A110F]/90 via-[#0A110F]/38 to-[#0A110F]/42" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0A110F]/68 via-[#0A110F]/18 to-transparent" />
             </motion.div>
           </AnimatePresence>
         </div>
 
-        {/* 
-          BOTTOM CHIPS / TIMER PROGRESS HUD
-        */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pointer-events-auto">
-          
-          {/* Segmented Cabin Selectors with Active Timer Line */}
-          <div className="flex items-center gap-2 sm:gap-3 bg-[#070A09]/70 px-4 py-2.5 rounded-full border border-white/10 overflow-x-auto scrollbar-none max-w-full">
-            {properties.map((c, i) => {
-              const isSelected = i === currentIndex;
+        {/* Clean architectural HUD */}
+        <div className="relative z-30 h-full px-6 sm:px-12 lg:px-16 pt-10 sm:pt-12 pb-8 sm:pb-10 flex flex-col justify-between pointer-events-none">
+
+          {/* Minimal top bar: count + pause control */}
+          <div className="flex items-center justify-between text-sm text-[#F6F3EC]/85 pointer-events-auto">
+            <span className="font-normal">Colección de cabañas</span>
+            <div className="flex items-center gap-4">
+              <span className="tabular-nums text-[#F6F3EC]/75">
+                {currentIndex + 1} / {totalCabins}
+              </span>
+              <button
+                type="button"
+                onClick={() => setManualPause((p) => !p)}
+                aria-label={manualPause ? 'Reanudar recorrido automático' : 'Pausar recorrido automático'}
+                className="btn-editorial w-9 h-9 rounded-full border border-white/25 bg-[#0A110F]/45 hover:bg-white/15 flex items-center justify-center text-[#F6F3EC] cursor-pointer"
+              >
+                {manualPause ? <Play size={14} /> : <Pause size={14} />}
+              </button>
+            </div>
+          </div>
+
+          {/* Main cabin focal content */}
+          <div className="mt-auto max-w-3xl pb-8 sm:pb-10">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentCabin.id}
+                variants={contentVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-base sm:text-lg text-[#F6F3EC]/85 mb-3">
+                  <span className="tabular-nums font-medium text-[#F6F3EC]">
+                    {formatPrice(currentCabin.pricePerNight)}
+                    <span className="text-[#F6F3EC]/65 font-normal"> / noche</span>
+                  </span>
+                  <span className="text-[#F6F3EC]/65 text-sm">{copy.specs}</span>
+                </div>
+
+                <h2 className="font-display-serif text-[clamp(3rem,7.2vw,6.8rem)] font-light leading-[0.94] tracking-[-0.035em] text-[#F6F3EC]">
+                  {currentCabin.name}
+                </h2>
+
+                <p className="mt-4 text-base sm:text-lg font-light text-[#F6F3EC]/85 max-w-xl leading-relaxed">
+                  {copy.essence}
+                </p>
+
+                <div className="mt-7 flex flex-wrap items-center gap-4 pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleBookCabin(currentCabin.id)}
+                    className="btn-editorial inline-flex items-center gap-3 rounded-full bg-[#F6F3EC] hover:bg-white px-7 py-3.5 text-sm font-medium text-[#11221E] cursor-pointer"
+                  >
+                    <span>Reservar {currentCabin.name}</span>
+                    <ArrowRight size={16} />
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => go(-1)}
+                      aria-label="Cabaña anterior"
+                      className="btn-editorial w-11 h-11 rounded-full border border-white/25 bg-[#0A110F]/45 hover:bg-white/15 flex items-center justify-center text-[#F6F3EC] cursor-pointer"
+                    >
+                      <ChevronLeft size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => go(1)}
+                      aria-label="Cabaña siguiente"
+                      className="btn-editorial w-11 h-11 rounded-full border border-white/25 bg-[#0A110F]/45 hover:bg-white/15 flex items-center justify-center text-[#F6F3EC] cursor-pointer"
+                    >
+                      <ChevronRight size={18} />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Hairline bottom cabin switcher with progress line */}
+          <div
+            role="tablist"
+            aria-label="Seleccionar cabaña"
+            className="flex items-center gap-6 overflow-x-auto scrollbar-none border-t border-white/18 pt-4 pr-20 sm:pr-0 pointer-events-auto"
+          >
+            {properties.map((cabin, i) => {
+              const selected = i === currentIndex;
+              const shortName = cabin.name.replace(/^(Casa|Cabaña|Suite|Refugio)\s+/i, '');
               return (
                 <button
-                  key={c.id}
+                  key={cabin.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
                   onClick={() => selectCabin(i)}
-                  className={`group relative flex flex-col items-center py-1.5 px-3 rounded-full transition-all duration-300 shrink-0 cursor-pointer ${
-                    isSelected ? 'text-white' : 'text-white/45 hover:text-white/80'
+                  className={`relative shrink-0 pb-2 text-sm transition-colors duration-200 cursor-pointer ${
+                    selected ? 'text-[#F6F3EC] font-medium' : 'text-[#F6F3EC]/55 hover:text-[#F6F3EC]/85'
                   }`}
-                  aria-label={`Ver estancia ${i + 1}: ${c.name}`}
                 >
-                  <span className="text-[11px] font-mono tracking-wider mb-1">
-                    {String(i + 1).padStart(2, '0')}{' '}
-                    <span className="hidden md:inline font-sans font-light">
-                      {c.name.replace('Casa ', '').replace('Cabaña ', '').replace('Suite ', '').replace('Refugio ', '')}
-                    </span>
-                  </span>
-
-                  {/* Micro Progress Line on Selected Cabin */}
-                  <div className="w-full h-0.5 bg-white/15 rounded-full overflow-hidden">
-                    {isSelected && (
-                      <div
-                        className="cabin-progress h-full w-full bg-[#F4F0E8]"
+                  <span>{shortName}</span>
+                  <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-white/15 overflow-hidden">
+                    {selected && (
+                      <span
+                        className="cabin-progress block h-full w-full bg-[#D49A3A]"
                         style={{ animationPlayState: running ? 'running' : 'paused' }}
-                        onAnimationEnd={nextCabin}
+                        onAnimationEnd={() => go(1)}
                       />
                     )}
-                  </div>
+                  </span>
                 </button>
               );
             })}
           </div>
-
-          {/* Group / Villa Completa Privatization Note */}
-          <button
-            onClick={handleBookVilla}
-            className="hidden md:flex items-center gap-3 text-xs tracking-wider uppercase text-white/70 hover:text-white transition-colors bg-white/5 hover:bg-white/10 px-5 py-3 rounded-full border border-white/10 cursor-pointer shrink-0"
-          >
-            <span>Cotizar villa completa (15+ pers)</span>
-            <ArrowRight size={13} className="text-[#F4F0E8]" />
-          </button>
-
         </div>
-
-      </div>
-
-    </section>
+      </section>
+    </MotionConfig>
   );
 }

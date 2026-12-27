@@ -4,7 +4,8 @@ import {
   Sparkles, MessageSquare, X, Send, Calendar, Users, 
   MapPin, Compass, ArrowRight, Phone, CheckCircle2, Home, HelpCircle 
 } from 'lucide-react';
-import { isBookingModalOpen } from '../../store/uiStore';
+import { useStore } from '@nanostores/react';
+import { isBookingModalOpen, isMobileMenuOpen } from '../../store/uiStore';
 import { reservationStore } from '../../store/reservationStore';
 import { api } from '../../services/api';
 import { SITE } from '../../config/site';
@@ -23,6 +24,7 @@ interface ChatMessage {
 }
 
 export const ConciergeWidget: React.FC = () => {
+  const menuOpen = useStore(isMobileMenuOpen);
   const [isOpen, setIsOpen] = useState(false);
   const [showIdleTooltip, setShowIdleTooltip] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -50,51 +52,15 @@ export const ConciergeWidget: React.FC = () => {
     }).catch(console.error);
   }, []);
 
-  // Scroll listener to toggle visibility past the first hero section
+  // Show floating trigger once past the opening hero (never auto-pop the toast over content/CTAs)
   useEffect(() => {
     const handleScroll = () => {
-      const pastHero = window.scrollY > 380;
-      setIsScrolledPastHero(pastHero);
-
-      setShowIdleTooltip(false);
-      if (scrollTimer.current) clearTimeout(scrollTimer.current);
-
-      if (pastHero && !hasInteracted && !isOpen) {
-        scrollTimer.current = setTimeout(() => {
-          setShowIdleTooltip(true);
-        }, 2200);
-      }
+      setIsScrolledPastHero(window.scrollY > 520);
     };
-
-    // Check initial scroll on mount
     handleScroll();
-
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      if (scrollTimer.current) clearTimeout(scrollTimer.current);
-    };
-  }, [hasInteracted, isOpen]);
-
-  // First time auto-prompt after 10 seconds if untouched and scrolled
-  useEffect(() => {
-    const promptTimer = setTimeout(() => {
-      if (!hasInteracted && !isOpen && window.scrollY > 380) {
-        setShowIdleTooltip(true);
-      }
-    }, 10000);
-    return () => clearTimeout(promptTimer);
-  }, [hasInteracted, isOpen]);
-
-  // Auto-dismiss idle tooltip after 8s
-  useEffect(() => {
-    if (showIdleTooltip) {
-      const dismissTimer = setTimeout(() => {
-        setShowIdleTooltip(false);
-      }, 8000);
-      return () => clearTimeout(dismissTimer);
-    }
-  }, [showIdleTooltip]);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const getCurrentTime = () => {
     const now = new Date();
@@ -345,18 +311,23 @@ export const ConciergeWidget: React.FC = () => {
     }, 400);
   };
 
+  if (menuOpen) return null;
+
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end pointer-events-auto">
+    <div
+      style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))', right: 'calc(1.5rem + env(safe-area-inset-right, 0px))' }}
+      className="fixed z-40 flex flex-col items-end pointer-events-auto"
+    >
       
       {/* 1. Stationary Idle Tooltip (Prompt unificado y tranquilo) */}
       <AnimatePresence>
         {showIdleTooltip && !isOpen && (
           <motion.div
             key="concierge-idle-tooltip"
-            initial={{ opacity: 0, scale: 0.92, y: 12, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, scale: 0.95, y: 8, filter: 'blur(2px)' }}
-            transition={springPopover}
+            initial={{ opacity: 0, transform: 'scale(0.95) translate3d(0, 10px, 0)' }}
+            animate={{ opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' }}
+            exit={{ opacity: 0, transform: 'scale(0.96) translate3d(0, 6px, 0)' }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="mb-3 w-80 bg-[#12201C]/95 backdrop-blur-2xl border border-white/15 text-white p-4.5 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] relative origin-bottom-right"
           >
             <button
@@ -399,11 +370,11 @@ export const ConciergeWidget: React.FC = () => {
         {isOpen && (
           <motion.div
             key="concierge-chat-window"
-            initial={{ opacity: 0, scale: 0.94, y: 16, filter: 'blur(6px)' }}
-            animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, scale: 0.96, y: 12, filter: 'blur(4px)' }}
-            transition={springGentle}
-            className="mb-3 w-[92vw] sm:w-96 max-h-[82vh] bg-[#12201C] text-white rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.6)] border border-white/15 flex flex-col overflow-hidden origin-bottom-right"
+            initial={{ opacity: 0, transform: 'scale(0.95) translate3d(0, 12px, 0)' }}
+            animate={{ opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' }}
+            exit={{ opacity: 0, transform: 'scale(0.96) translate3d(0, 8px, 0)' }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="mb-3 w-[92vw] sm:w-96 max-h-[82dvh] bg-[#11221E] text-[#F6F3EC] rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.6)] border border-white/15 flex flex-col overflow-hidden origin-bottom-right"
           >
             {/* Header */}
             <div className="bg-[#1A2E28] p-4 border-b border-white/10 flex items-center justify-between">
@@ -599,7 +570,7 @@ export const ConciergeWidget: React.FC = () => {
                 placeholder="Escribe tu duda aquí..."
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                className="flex-1 bg-white/5 text-white placeholder-white/40 text-xs px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-white/30 transition-colors"
+                className="flex-1 bg-white/5 text-white placeholder-white/40 text-base sm:text-sm px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-white/30 transition-colors"
               />
               <motion.button
                 type="submit"

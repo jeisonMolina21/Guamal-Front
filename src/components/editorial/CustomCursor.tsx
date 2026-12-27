@@ -1,85 +1,99 @@
-import React, { useEffect, useState } from 'react';
-import { motion, useMotionValue, useSpring } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useMotionValue, useSpring, useReducedMotion } from 'framer-motion';
 
 export function CustomCursor() {
-  const [isVisible, setIsVisible] = useState(false);
-  const [cursorText, setCursorText] = useState('');
-  const [isHovered, setIsHovered] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [label, setLabel] = useState('');
+  const [enabled, setEnabled] = useState(false);
+  const visibleRef = useRef(false);
+  const reduce = useReducedMotion();
 
-  const cursorX = useMotionValue(-100);
-  const cursorY = useMotionValue(-100);
+  const rawX = useMotionValue(-100);
+  const rawY = useMotionValue(-100);
 
-  const springConfig = { damping: 35, stiffness: 800, mass: 0.1 };
-  const smoothX = useSpring(cursorX, springConfig);
-  const smoothY = useSpring(cursorY, springConfig);
+  const smoothX = useSpring(rawX, { damping: 32, stiffness: 520, mass: 0.2 });
+  const smoothY = useSpring(rawY, { damping: 32, stiffness: 520, mass: 0.2 });
 
   useEffect(() => {
-    // Check if device supports fine pointer and hover
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    if (
+      reduce ||
+      !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    ) {
       return;
     }
+    setEnabled(true);
 
-    const moveCursor = (e: MouseEvent) => {
-      cursorX.set(e.clientX);
-      cursorY.set(e.clientY);
-      if (!isVisible) setIsVisible(true);
-    };
-
-    const handleMouseOver = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement).closest('[data-cursor]') as HTMLElement | null;
-      if (target) {
-        setCursorText(target.getAttribute('data-cursor') || '');
-        setIsHovered(true);
-      } else {
-        setCursorText('');
-        setIsHovered(false);
+    const onMove = (e: MouseEvent) => {
+      rawX.set(e.clientX);
+      rawY.set(e.clientY);
+      if (!visibleRef.current) {
+        visibleRef.current = true;
+        setVisible(true);
       }
     };
 
-    const handleMouseLeave = () => {
-      setIsVisible(false);
+    const onOver = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest('[data-cursor]') as HTMLElement | null;
+      setLabel(target?.getAttribute('data-cursor') || '');
     };
 
-    window.addEventListener('mousemove', moveCursor);
-    document.addEventListener('mouseover', handleMouseOver);
-    document.addEventListener('mouseleave', handleMouseLeave);
+    const onLeave = () => {
+      visibleRef.current = false;
+      setVisible(false);
+      setLabel('');
+    };
+
+    window.addEventListener('mousemove', onMove, { passive: true });
+    document.addEventListener('mouseover', onOver, { passive: true });
+    document.addEventListener('mouseleave', onLeave);
 
     return () => {
-      window.removeEventListener('mousemove', moveCursor);
-      document.removeEventListener('mouseover', handleMouseOver);
-      document.removeEventListener('mouseleave', handleMouseLeave);
+      window.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseover', onOver);
+      document.removeEventListener('mouseleave', onLeave);
     };
-  }, [isVisible]);
+  }, [reduce, rawX, rawY]);
 
-  if (!isVisible) return null;
+  if (!enabled) return null;
+
+  const isExpanded = Boolean(label);
 
   return (
     <motion.div
-      className="custom-cursor flex items-center justify-center rounded-full pointer-events-none text-white text-[10px] uppercase font-semibold tracking-widest text-center"
+      aria-hidden="true"
+      className="custom-cursor flex items-center justify-center rounded-full"
       style={{
         x: smoothX,
         y: smoothY,
         translateX: '-50%',
         translateY: '-50%',
+        width: 88,
+        height: 88,
       }}
       animate={{
-        width: isHovered ? 90 : 16,
-        height: isHovered ? 90 : 16,
-        backgroundColor: isHovered ? 'rgba(18, 32, 28, 0.85)' : 'rgba(18, 32, 28, 0.65)',
-        backdropFilter: isHovered ? 'blur(8px)' : 'none',
+        opacity: visible ? 1 : 0,
+        scale: isExpanded ? 1 : 0.18,
       }}
-      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
     >
-      {cursorText && (
-        <motion.span
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          className="px-2"
-        >
-          {cursorText}
-        </motion.span>
-      )}
+      <div
+        className="w-full h-full rounded-full flex items-center justify-center bg-[#11221E]/90 text-[#F6F3EC] border border-white/15 shadow-xl"
+      >
+        <AnimatePresence mode="wait">
+          {label && (
+            <motion.span
+              key={label}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className="text-[11px] font-medium tracking-wide whitespace-nowrap"
+            >
+              {label}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </div>
     </motion.div>
   );
 }

@@ -1,20 +1,29 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useStore } from '@nanostores/react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { isAuthModalOpen, setAuthSession, currentUser, clearAuthSession } from '../../store/authStore';
-import { Lock, Mail, X, LogIn, ShieldCheck, UserCheck, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, X, LogIn, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { API_URL } from '../../services/api';
-import './AuthModal.css';
 
 export const AuthModal: React.FC = () => {
   const isOpen = useStore(isAuthModalOpen);
   const user = useStore(currentUser);
+  const reduce = useReducedMotion();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
 
   const handleClose = () => {
     isAuthModalOpen.set(false);
@@ -30,30 +39,28 @@ export const AuthModal: React.FC = () => {
       const res = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password })
+        body: JSON.stringify({ email: email.trim(), password }),
       });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        setError(data.error || 'Credenciales inválidas. Por favor verifica tu correo y contraseña.');
+        setError(data.error || 'Credenciales inválidas. Verifica tu correo y contraseña.');
         setLoading(false);
         return;
       }
 
-      // Save session
       setAuthSession(data.token, data.user);
       setLoading(false);
       isAuthModalOpen.set(false);
 
-      // Redirect if staff/admin
       if (['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(data.user.role)) {
         window.location.href = '/admin';
       } else {
         window.location.reload();
       }
-    } catch (err: any) {
-      setError('No fue posible conectar con el servidor de autenticación. Intenta nuevamente.');
+    } catch {
+      setError('No fue posible conectar con el servidor de autenticación.');
       setLoading(false);
     }
   };
@@ -61,127 +68,119 @@ export const AuthModal: React.FC = () => {
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Backdrop */}
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
             onClick={handleClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#0A110F]/80 backdrop-blur-xl"
           />
 
-          {/* Modal Dialog */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: "spring", stiffness: 300, damping: 28 }}
-            className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden z-10"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Acceso administrativo Villa MCJ"
+            initial={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.96) translate3d(0, 12px, 0)' }}
+            animate={{ opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' }}
+            exit={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.97) translate3d(0, 8px, 0)' }}
+            transition={{ type: 'spring', duration: 0.36, bounce: 0 }}
+            className="relative w-full max-w-md bg-[#0A110F] text-[#F6F3EC] rounded-3xl border border-white/14 shadow-[0_28px_84px_rgba(0,0,0,0.65)] overflow-hidden z-10"
           >
-            {/* Header */}
-            <div className="bg-gradient-to-r from-guamal-green to-guamal-green-light text-white p-6 relative">
-              <button
-                onClick={handleClose}
-                className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
-                aria-label="Cerrar modal"
-              >
-                <X size={18} />
-              </button>
-
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                  <ShieldCheck size={22} className="text-white" />
-                </div>
-                <div>
-                  <h3 className="font-serif font-bold text-xl leading-tight">Acceso al Sistema</h3>
-                  <p className="text-xs text-white/80">Guamal Mini Barrio</p>
-                </div>
+            <div className="p-7 pb-5 border-b border-white/12 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-display-serif text-3xl font-light text-[#F6F3EC]">
+                  Ingresar
+                </h2>
+                <p className="mt-1 text-sm text-[#F6F3EC]/65">
+                  Acceso al panel de gestión de Villa MCJ
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Cerrar"
+                className="btn-editorial w-9 h-9 rounded-full border border-white/15 hover:bg-white/10 flex items-center justify-center text-[#F6F3EC] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
             </div>
 
-            {/* Content */}
-            <div className="p-6 md:p-8 bg-guamal-cream/20">
+            <div className="p-7">
               {user ? (
-                /* Already logged in view */
-                <div className="text-center py-4 space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-guamal-green/10 text-guamal-green mx-auto flex items-center justify-center font-bold text-xl">
-                    {user.name.charAt(0)}
-                  </div>
+                <div className="text-center space-y-5">
                   <div>
-                    <h4 className="font-serif font-bold text-lg text-gray-900">{user.name}</h4>
-                    <p className="text-xs text-gray-500">{user.email}</p>
-                    <span className="inline-block mt-2 px-3 py-1 bg-guamal-green text-white rounded-full text-xs font-bold">
-                      Rol: {user.role}
-                    </span>
+                    <h3 className="font-display-serif text-2xl font-light">{user.name}</h3>
+                    <p className="text-sm text-[#F6F3EC]/65">{user.email}</p>
                   </div>
-
-                  <div className="flex flex-col gap-2 pt-4">
+                  <div className="flex flex-col gap-3">
                     {['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'].includes(user.role) && (
                       <a
                         href="/admin"
-                        className="w-full bg-guamal-green hover:bg-guamal-green-light text-white font-bold py-3 rounded-xl text-sm transition-colors block text-center"
+                        className="btn-editorial w-full py-3 rounded-full bg-[#F6F3EC] text-[#11221E] text-sm font-medium text-center"
                       >
-                        Ir al Panel Administrativo
+                        Ir al panel administrativo
                       </a>
                     )}
                     <button
+                      type="button"
                       onClick={clearAuthSession}
-                      className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2.5 rounded-xl text-sm transition-colors"
+                      className="btn-editorial w-full py-3 rounded-full border border-white/20 text-[#F6F3EC]/85 hover:bg-white/10 text-sm cursor-pointer"
                     >
-                      Cerrar Sesión
+                      Cerrar sesión
                     </button>
                   </div>
                 </div>
               ) : (
-                /* Login Form */
                 <form onSubmit={handleLogin} className="space-y-4">
                   {error && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-start gap-2"
-                    >
-                      <AlertCircle size={16} className="flex-shrink-0 mt-0.5 text-red-500" />
+                    <div className="p-3.5 rounded-2xl bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-[#F6F3EC] text-sm flex items-start gap-2.5">
+                      <AlertCircle size={16} className="shrink-0 mt-0.5 text-[#D49A3A]" />
                       <span>{error}</span>
-                    </motion.div>
+                    </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">
-                      Correo Electrónico
+                    <label htmlFor="auth-modal-email" className="block text-sm text-[#F6F3EC]/80 mb-1.5">
+                      Correo electrónico
                     </label>
                     <div className="relative">
-                      <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F6F3EC]/45" />
                       <input
+                        id="auth-modal-email"
                         type="email"
                         required
+                        autoComplete="email"
                         placeholder="tu@correo.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full bg-white border border-gray-200 rounded-xl pl-10 pr-4 py-3 text-sm text-gray-800 focus:outline-none focus:border-guamal-green focus:ring-1 focus:ring-guamal-green"
+                        className="w-full bg-white/[0.06] border border-white/15 rounded-2xl pl-10 pr-4 py-3 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:outline-none focus:border-[#D49A3A] transition-colors"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">
+                    <label htmlFor="auth-modal-password" className="block text-sm text-[#F6F3EC]/80 mb-1.5">
                       Contraseña
                     </label>
                     <div className="relative">
-                      <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F6F3EC]/45" />
                       <input
+                        id="auth-modal-password"
                         type={showPassword ? 'text' : 'password'}
                         required
-                        placeholder="••••••••••••"
+                        autoComplete="current-password"
+                        placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-white border border-gray-200 rounded-xl pl-10 pr-11 py-3 text-sm text-gray-800 focus:outline-none focus:border-guamal-green focus:ring-1 focus:ring-guamal-green"
+                        className="w-full bg-white/[0.06] border border-white/15 rounded-2xl pl-10 pr-11 py-3 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:outline-none focus:border-[#D49A3A] transition-colors"
                       />
                       <button
                         type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                        onClick={() => setShowPassword((s) => !s)}
+                        aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#F6F3EC]/55 hover:text-[#F6F3EC] p-1 cursor-pointer"
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -191,21 +190,17 @@ export const AuthModal: React.FC = () => {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full mt-6 bg-guamal-green hover:bg-guamal-green-light text-white font-bold py-3.5 rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+                    className="btn-editorial w-full mt-2 py-3.5 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] font-medium text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     {loading ? (
-                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-4 h-4 border-2 border-[#11221E]/30 border-t-[#11221E] rounded-full animate-spin" />
                     ) : (
                       <>
                         <LogIn size={16} />
-                        Iniciar Sesión
+                        <span>Iniciar sesión</span>
                       </>
                     )}
                   </button>
-
-                  <p className="text-[11px] text-center text-gray-400 pt-2">
-                    Acceso exclusivo para administradores, recepcionistas y usuarios registrados.
-                  </p>
                 </form>
               )}
             </div>

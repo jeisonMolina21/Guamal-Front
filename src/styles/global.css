@@ -1,36 +1,48 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Newsreader", "Playfair Display", Georgia, serif;
+  /* Strict 2-font system: Newsreader (display/editorial serif) + Geist (UI/body/tabular-nums) */
+  --font-serif: "Newsreader", Georgia, serif;
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  /* Architectural & Editorial Minimal Palette */
-  --color-morning-linen: #F4F0E8;
-  --color-morning-paper: #EFEBE1;
-  --color-stone-river: #485955;
-  --color-forest-deep: #12201C;
-  --color-night-obsidian: #070A09;
-  --color-clay-terracotta: #C25E3E;
+  /* Piedemonte Editorial Palette — derived directly from Villa MCJ's cobalt blue & sunlit yellow cabins */
+  --color-morning-linen: #F6F3EC;
+  --color-morning-paper: #ECE7DC;
+  --color-stone-river: #445651;
+  --color-forest-deep: #11221E;
+  --color-night-obsidian: #0A110F;
+  --color-clay-terracotta: #B85A3A;
+  --color-sun-ochre: #D49A3A;
+  --color-mineral-cobalt: #2A587D;
   --color-chalk-white: #FFFFFF;
 
-  /* Legacy tokens: still used by ~190 classes in admin, booking, auth, footer.
-     Restored and mapped onto the editorial palette so those views get styled again. */
-  --color-guamal-green: #12201C;
-  --color-guamal-green-light: #485955;
-  --color-guamal-cream: #F4F0E8;
-  --color-guamal-text: #12201C;
+  /* Unified legacy tokens mapped onto the Villa MCJ palette */
+  --color-guamal-green: #11221E;
+  --color-guamal-green-light: #2A433D;
+  --color-guamal-cream: #F6F3EC;
+  --color-guamal-text: #11221E;
 }
 
 @layer base {
   :root {
     --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-out-emil: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    /* Body typography 3-step scale (hero H1 & navbar brand exempt) */
+    --text-heading: clamp(2rem, 4vw, 3.5rem);
+    --text-body: 1rem;
+    --text-sm: 0.875rem;
   }
 
   html {
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
   }
 
   html.lenis, html.lenis body {
@@ -55,28 +67,46 @@
 
   body {
     background-color: var(--color-morning-linen);
-    color: var(--color-night-obsidian);
+    color: var(--color-forest-deep);
     font-family: var(--font-sans);
-    letter-spacing: -0.015em;
-    overflow-x: hidden;
-    transition: background-color 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    letter-spacing: -0.01em;
+    overflow-x: clip;
   }
 
   ::selection {
-    background-color: #12201C;
-    color: #F4F0E8;
+    background-color: #11221E;
+    color: #F6F3EC;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-serif);
+    font-optical-sizing: auto;
     letter-spacing: -0.03em;
+  }
+
+  /* Native tactile feel on interactive controls only (never body text) */
+  button, a, [role="button"], [role="tab"] {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Prevent iOS Safari zoom on input focus */
+  @media (pointer: coarse) {
+    input, textarea, select {
+      font-size: 16px;
+    }
   }
 }
 
-/* Editorial Serif Utilities */
+/* Editorial typography helpers */
 .font-display-serif {
   font-family: var(--font-serif);
-  font-feature-settings: "cv01", "ss01", "liga";
+  font-optical-sizing: auto;
+  font-feature-settings: "liga", "kern";
 }
 
 .font-editorial-italic {
@@ -85,16 +115,71 @@
   font-weight: 300;
 }
 
-/* Tactile microinteractions */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile press feedback (instant on pointer-down) */
 .btn-editorial {
-  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 140ms var(--ease-out-emil),
+    opacity 160ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
 }
 
 .btn-editorial:active {
   transform: scale(0.97);
 }
 
-/* Custom Cursor styling for desktop pointer */
+/* Translucent surfaces with reduced-transparency & high-contrast fallbacks */
+.surface-glass-dark {
+  background: rgba(10, 17, 15, 0.88);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid rgba(246, 243, 236, 0.14);
+}
+
+.surface-glass-light {
+  background: rgba(246, 243, 236, 0.78);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid rgba(17, 34, 30, 0.08);
+}
+
+.glass-pill-light {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .surface-glass-dark {
+    background: #0A110F;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .surface-glass-light {
+    background: #F6F3EC;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .surface-glass-dark {
+    background: #0A110F;
+    border-bottom-color: rgba(246, 243, 236, 0.45);
+  }
+  .surface-glass-light {
+    background: #FFFFFF;
+    border-bottom-color: #11221E;
+  }
+}
+
+/* Custom Cursor (compositor-only, fine pointers only) */
 @media (hover: hover) and (pointer: fine) {
   .custom-cursor {
     position: fixed;
@@ -103,55 +188,166 @@
     pointer-events: none;
     z-index: 9999;
     will-change: transform;
-    mix-blend-mode: difference;
   }
 }
 
-/* Glass pill used by the navbar menu trigger (was referenced but never defined) */
-.glass-pill-light {
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+/* Scroll reading progress hairline (pure CSS off-main-thread) */
+.scroll-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #2A587D 0%, #D49A3A 55%, #B85A3A 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  z-index: 60;
+  pointer-events: none;
 }
 
-/* ---------------------------------------------------------------
-   Motion system (one reveal, one progress bar; transform/opacity only)
-   --------------------------------------------------------------- */
+@supports (animation-timeline: scroll()) {
+  .scroll-progress-bar {
+    animation: scroll-progress-grow linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+@keyframes scroll-progress-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Scroll reveal system: transform/opacity & clip-path curtains */
 @media (scripting: enabled) {
   [data-reveal] {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    transform: translate3d(0, 12px, 0);
     transition:
-      opacity 640ms var(--ease-editorial),
-      transform 640ms var(--ease-editorial);
-    transition-delay: calc(var(--reveal-i, 0) * 80ms);
+      opacity 820ms var(--ease-editorial),
+      transform 820ms var(--ease-editorial);
+    transition-delay: calc(var(--reveal-i, 0) * 60ms);
   }
   [data-reveal].is-in {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
+  }
+
+  [data-curtain] {
+    clip-path: inset(6% 0% 0% 0% round 16px);
+    opacity: 0.65;
+    transition:
+      clip-path 920ms var(--ease-editorial),
+      opacity 800ms var(--ease-editorial);
+    transition-delay: calc(var(--reveal-i, 0) * 60ms);
+  }
+  [data-curtain].is-in {
+    clip-path: inset(0% 0% 0% 0% round 16px);
+    opacity: 1;
   }
 }
 
+/* Opening hero calm on-load entrance (gentle fade + slight lift) */
+@keyframes hero-word-rise {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-portal-bloom {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes hero-footer-in {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-word-top {
+  animation: hero-word-rise 900ms var(--ease-editorial) 40ms both;
+}
+
+.hero-word-bottom {
+  animation: hero-word-rise 900ms var(--ease-editorial) 140ms both;
+}
+
+.hero-portal-img-intro {
+  animation: hero-portal-bloom 1400ms var(--ease-editorial) both;
+}
+
+.hero-footer-in {
+  animation: hero-footer-in 820ms var(--ease-editorial) 240ms both;
+}
+
+/* Cabin auto-advance hairline progress */
 @keyframes cabin-progress {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
 .cabin-progress {
   transform-origin: left center;
-  animation: cabin-progress 5000ms linear forwards;
+  animation: cabin-progress 5500ms linear forwards;
 }
 
+/* Cross-swap helper */
 @keyframes swap-in {
-  from { opacity: 0; transform: translate3d(0, 10px, 0); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 .swap-in {
-  animation: swap-in 360ms var(--ease-editorial) both;
+  animation: swap-in 320ms var(--ease-editorial) both;
 }
 
+/* Reduced motion: gentler opacity-only transitions, zero movement/parallax */
 @media (prefers-reduced-motion: reduce) {
-  [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
-  .cabin-progress { animation: none; transform: scaleX(0); }
-  .swap-in { animation: none; }
+  [data-reveal],
+  [data-curtain] {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    transition: opacity 200ms ease !important;
+  }
+  .manifesto-word {
+    opacity: 1 !important;
+  }
+  .scroll-progress-bar {
+    display: none;
+  }
+  .cabin-progress {
+    animation: none;
+    transform: scaleX(0);
+  }
+  .swap-in {
+    animation: none;
+  }
+}
+
+/* Subtle custom scrollbars for inner containers */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Focus-visible accessibility ring */
+:focus-visible {
+  outline: 2px solid var(--color-sun-ochre);
+  outline-offset: 3px;
 }

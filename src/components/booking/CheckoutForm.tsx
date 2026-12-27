@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { reservationStore } from '../../store/reservationStore';
 import { api } from '../../services/api';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = ({ onSuccess }) => {
   const state = useStore(reservationStore);
+  const reduce = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -23,22 +24,23 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
         guest: {
           name: state.guestName,
           email: state.guestEmail,
-          phone: state.guestPhone
-        }
+          phone: state.guestPhone,
+        },
       });
 
-      if (res.success && res.reservationId) {
+      const bookingRef = (res as any).reservationCode || res.reservationId;
+      if (res.success && bookingRef) {
         if (onSuccess) {
-          onSuccess(res.reservationId);
+          onSuccess(bookingRef);
         } else {
-          window.location.href = `/reservar/confirmacion?id=${res.reservationId}`;
+          window.location.href = `/reservar/confirmacion?id=${encodeURIComponent(bookingRef)}`;
         }
       } else {
-        setError(res.error || 'Hubo un error al procesar tu solicitud. Por favor intenta de nuevo.');
+        setError(res.error || 'Hubo un error al procesar tu solicitud. Intenta de nuevo.');
         setLoading(false);
       }
     } catch (err: any) {
-      setError(err?.message || 'Hubo un error al procesar tu solicitud. Por favor intenta de nuevo.');
+      setError(err?.message || 'Hubo un error al procesar tu solicitud. Intenta de nuevo.');
       setLoading(false);
     }
   };
@@ -48,25 +50,24 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
   };
 
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      className="p-1 sm:p-2 text-white"
-    >
+    <div className="text-[#F6F3EC]">
       <div className="mb-6">
-        <span className="text-[10px] uppercase font-bold tracking-widest text-white/40 block mb-1">Paso Final</span>
-        <h2 className="text-2xl font-serif font-bold text-white">Datos de Contacto</h2>
-        <p className="text-xs text-white/60 font-light mt-1">Completa tus datos para enviarte la confirmación oficial.</p>
+        <h2 className="font-display-serif text-3xl font-light text-[#F6F3EC]">
+          Datos de contacto
+        </h2>
+        <p className="mt-1.5 text-sm text-[#F6F3EC]/65">
+          Completa tus datos para enviarte la confirmación oficial.
+        </p>
       </div>
-      
+
       <AnimatePresence>
         {error && (
-          <motion.div 
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="bg-red-500/10 border border-red-500/30 text-red-300 p-4 rounded-2xl mb-6 text-xs"
+          <motion.div
+            initial={{ opacity: 0, transform: reduce ? 'none' : 'translate3d(0,-6px,0)' }}
+            animate={{ opacity: 1, transform: 'translate3d(0,0,0)' }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-[#F6F3EC] p-4 rounded-2xl mb-6 text-sm"
           >
             {error}
           </motion.div>
@@ -74,64 +75,72 @@ export const CheckoutForm: React.FC<{ onSuccess?: (resId: string) => void }> = (
       </AnimatePresence>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1">
-          <label className="block text-[10px] font-bold tracking-widest text-white/50 uppercase ml-1">Nombre Completo</label>
-          <input 
-            type="text" 
-            required 
+        <div>
+          <label htmlFor="checkout-name" className="block text-sm text-[#F6F3EC]/80 mb-1.5">
+            Nombre completo
+          </label>
+          <input
+            id="checkout-name"
+            type="text"
+            required
+            autoComplete="name"
             value={state.guestName || ''}
             onChange={(e) => updateField('guestName', e.target.value)}
-            className="w-full bg-white/[0.05] border border-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder-white/30 focus:border-white focus:outline-none transition-all"
+            className="w-full bg-white/[0.06] border border-white/15 rounded-2xl px-4 py-3 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:border-[#D49A3A] focus:outline-none transition-colors"
             placeholder="Ej. Juan Pérez"
           />
         </div>
-        
-        <div className="space-y-1">
-          <label className="block text-[10px] font-bold tracking-widest text-white/50 uppercase ml-1">Correo Electrónico</label>
-          <input 
-            type="email" 
-            required 
+
+        <div>
+          <label htmlFor="checkout-email" className="block text-sm text-[#F6F3EC]/80 mb-1.5">
+            Correo electrónico
+          </label>
+          <input
+            id="checkout-email"
+            type="email"
+            required
+            autoComplete="email"
             value={state.guestEmail || ''}
             onChange={(e) => updateField('guestEmail', e.target.value)}
-            className="w-full bg-white/[0.05] border border-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder-white/30 focus:border-white focus:outline-none transition-all"
+            className="w-full bg-white/[0.06] border border-white/15 rounded-2xl px-4 py-3 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:border-[#D49A3A] focus:outline-none transition-colors"
             placeholder="juan@ejemplo.com"
           />
         </div>
 
-        <div className="space-y-1">
-          <label className="block text-[10px] font-bold tracking-widest text-white/50 uppercase ml-1">WhatsApp / Teléfono Móvil</label>
-          <input 
-            type="tel" 
-            required 
+        <div>
+          <label htmlFor="checkout-phone" className="block text-sm text-[#F6F3EC]/80 mb-1.5">
+            WhatsApp o teléfono móvil
+          </label>
+          <input
+            id="checkout-phone"
+            type="tel"
+            required
+            autoComplete="tel"
             value={state.guestPhone || ''}
             onChange={(e) => updateField('guestPhone', e.target.value)}
-            className="w-full bg-white/[0.05] border border-white/10 rounded-2xl px-4 py-3 text-xs text-white placeholder-white/30 focus:border-white focus:outline-none transition-all"
+            className="w-full bg-white/[0.06] border border-white/15 rounded-2xl px-4 py-3 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:border-[#D49A3A] focus:outline-none transition-colors"
             placeholder="+57 300 000 0000"
           />
         </div>
 
-        <div className="pt-4">
-          <button 
-            type="submit" 
+        <div className="pt-3">
+          <button
+            type="submit"
             disabled={loading}
-            className="w-full py-4 rounded-full bg-white hover:bg-white/90 text-[#070B0A] font-bold text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 shadow-[0_6px_30px_rgba(255,255,255,0.2)] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+            className="btn-editorial w-full py-3.5 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] font-medium text-sm disabled:opacity-55 cursor-pointer flex items-center justify-center gap-2"
           >
             {loading ? (
-              <motion.div 
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, ease: "linear", duration: 1 }}
-                className="w-5 h-5 border-2 border-[#070B0A]/30 border-t-[#070B0A] rounded-full"
-              />
+              <span className="w-4 h-4 border-2 border-[#11221E]/30 border-t-[#11221E] rounded-full animate-spin" />
             ) : (
-              'Completar Solicitud de Reserva →'
+              'Completar solicitud de reserva'
             )}
           </button>
-          
-          <p className="text-[11px] text-center text-white/40 mt-4 leading-relaxed">
-            Tus datos están protegidos. Te enviaremos la confirmación oficial y comprobante por WhatsApp.
+
+          <p className="text-sm text-center text-[#F6F3EC]/55 mt-4 leading-relaxed">
+            Te enviaremos el comprobante oficial por WhatsApp.
           </p>
         </div>
       </form>
-    </motion.div>
+    </div>
   );
 };

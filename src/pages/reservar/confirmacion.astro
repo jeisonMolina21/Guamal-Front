@@ -2,69 +2,82 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { Navbar } from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer.astro';
-import { CheckCircle2, MessageSquare, ArrowRight } from 'lucide-astro';
+import { CheckCircle2, MessageSquare } from 'lucide-astro';
 import { SITE } from '../../config/site';
 ---
 
-<BaseLayout title="Reserva Registrada | Villa MCJ">
-  <Navbar client:load />
-  
-  <main class="flex-grow pt-32 pb-32 bg-[#070B0A] text-white min-h-screen flex items-center">
-    <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-      
-      <div class="p-8 sm:p-12 rounded-[32px] bg-white/[0.04] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.85)]">
-        <div class="w-20 h-20 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center justify-center mx-auto mb-6">
-          <CheckCircle2 size={40} />
-        </div>
-        
-        <h1 class="text-3xl sm:text-4xl font-serif font-bold text-white mb-3">
-          ¡Reserva Solicitada!
-        </h1>
-        
-        <p class="text-sm text-white/70 mb-8 font-light leading-relaxed">
-          Hemos recibido tu solicitud de reserva en Villa MCJ. En breve recibirás la confirmación oficial con el itinerario de llegada y datos de ingreso.
-        </p>
+<BaseLayout title="Reserva registrada">
+  <Navbar client:load tone="dark" />
 
-        <div class="p-6 rounded-2xl bg-white/[0.03] border border-white/5 text-left mb-8 space-y-3">
-          <h3 class="text-xs uppercase font-bold tracking-widest text-white/50">¿Qué sigue ahora?</h3>
-          <ul class="space-y-2.5 text-xs text-white/80">
-            <li class="flex items-start gap-3">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
-              <span>Revisa tu WhatsApp. Nuestro asistente oficial o anfitrión te enviará el resumen.</span>
-            </li>
-            <li class="flex items-start gap-3">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
-              <span>Formaliza el abono del 50% para asegurar el bloqueo de la cabaña.</span>
-            </li>
-            <li class="flex items-start gap-3">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
-              <span>¡Todo listo para descansar en el corazón de Guamal, Meta!</span>
-            </li>
-          </ul>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-3 justify-center">
-          <a 
-            href={`https://wa.me/${SITE.whatsapp}?text=Hola,%20acabo%20de%20solicitar%20una%20reserva%20en%20Villa%20MCJ`}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="px-6 py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2"
-          >
-            <MessageSquare size={14} />
-            <span>Hablar con Anfitrión</span>
-          </a>
-
-          <a 
-            href="/" 
-            class="px-6 py-3.5 rounded-full bg-white hover:bg-white/90 text-[#070B0A] font-bold text-xs uppercase tracking-wider transition-all"
-          >
-            <span>Volver al Inicio</span>
-          </a>
-        </div>
+  <main class="flex-grow pt-32 pb-24 px-5 bg-[#0A110F] text-[#F6F3EC] min-h-[100svh] flex items-center">
+    <div class="max-w-xl mx-auto w-full text-center">
+      <div class="w-16 h-16 bg-[#D49A3A]/18 text-[#D49A3A] border border-[#D49A3A]/35 rounded-full flex items-center justify-center mx-auto mb-6">
+        <CheckCircle2 size={32} />
       </div>
 
+      <h1 class="font-display-serif text-4xl sm:text-5xl font-light tracking-[-0.03em]">
+        Solicitud recibida
+      </h1>
+
+      <p id="confirmation-code-line" class="hidden mt-4 text-base text-[#F6F3EC]/85">
+        Código de seguimiento:{' '}
+        <strong id="confirmation-code" class="tabular-nums font-medium text-[#F6F3EC]"></strong>
+      </p>
+
+      <p class="mt-4 text-base font-light text-[#F6F3EC]/72 leading-relaxed max-w-md mx-auto">
+        Te enviaremos la confirmación oficial con los datos de llegada y el paso a paso para tu estadía en Villa MCJ.
+      </p>
+
+      <ul class="mt-10 border-y border-white/12 divide-y divide-white/10 text-left text-sm text-[#F6F3EC]/78">
+        <li class="py-4">Revisa tu WhatsApp: nuestro anfitrión te compartirá el resumen.</li>
+        <li class="py-4">Formaliza el abono del 50% para confirmar el bloqueo de la cabaña.</li>
+        <li class="py-4">Te esperamos en el sector campestre vía Humadea, Guamal, Meta.</li>
+      </ul>
+
+      <div class="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
+        <a
+          id="confirmation-wa-link"
+          href={`https://wa.me/${SITE.whatsapp}?text=Hola,%20acabo%20de%20solicitar%20una%20reserva%20en%20Villa%20MCJ`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-editorial px-7 py-3.5 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] text-sm font-medium inline-flex items-center justify-center gap-2"
+        >
+          <MessageSquare size={15} />
+          <span>Confirmar por WhatsApp</span>
+        </a>
+
+        <a
+          href="/"
+          class="btn-editorial px-7 py-3.5 rounded-full border border-white/25 hover:bg-white/10 text-[#F6F3EC] text-sm font-medium"
+        >
+          Volver al inicio
+        </a>
+      </div>
     </div>
   </main>
-  
+
   <Footer />
 </BaseLayout>
+
+<script define:vars={{ waNumber: SITE.whatsapp }}>
+  function hydrateConfirmation() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('id') || params.get('code');
+    if (!code) return;
+    const line = document.getElementById('confirmation-code-line');
+    const codeEl = document.getElementById('confirmation-code');
+    const wa = document.getElementById('confirmation-wa-link');
+    if (line && codeEl) {
+      codeEl.textContent = code;
+      line.classList.remove('hidden');
+    }
+    if (wa) {
+      wa.setAttribute(
+        'href',
+        `https://wa.me/${waNumber}?text=${encodeURIComponent(`Hola, acabo de solicitar la reserva ${code} en Villa MCJ`)}`
+      );
+    }
+  }
+  hydrateConfirmation();
+  document.addEventListener('astro:page-load', hydrateConfirmation);
+</script>

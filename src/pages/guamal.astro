@@ -2,129 +2,116 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { Navbar } from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer.astro';
-import { MapPin, Navigation, Sun, Clock, Sparkles } from 'lucide-astro';
+import { ArrowRight, ArrowUpRight } from 'lucide-astro';
 ---
 
-<BaseLayout title="Guamal, Meta | El Destino">
+<BaseLayout title="Guamal, Meta">
   <Navbar client:load tone="light" />
 
-  <main class="flex-grow pt-28 pb-24 bg-guamal-cream/30">
-    <!-- Hero Destination -->
-    <div class="relative py-20 bg-gradient-to-b from-guamal-green/10 to-transparent">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <span class="text-xs font-bold tracking-widest text-guamal-green uppercase mb-3 inline-block bg-guamal-green/10 px-4 py-1.5 rounded-full">
-          Destino Turístico del Meta
-        </span>
-        <h1 class="text-4xl md:text-6xl font-serif font-bold text-guamal-green mb-6">
+  <main class="flex-grow pt-32 sm:pt-40 pb-28 bg-[#F6F3EC] text-[#11221E]">
+    <div class="max-w-[1440px] mx-auto px-6 sm:px-12 lg:px-16">
+      <header class="max-w-3xl pb-14" data-reveal>
+        <h1 class="font-display-serif text-[clamp(2.8rem,6.5vw,5.6rem)] font-light leading-[0.98] tracking-[-0.035em]">
           Conoce Guamal, Meta
         </h1>
-        <p class="text-lg md:text-xl text-gray-600 font-light max-w-2xl mx-auto leading-relaxed">
-          Tierra de amaneceres inolvidables, agua dulce y la legendaria hospitalidad de los llanos colombianos.
+        <p class="mt-6 text-base sm:text-lg text-[#445651] max-w-2xl leading-relaxed">
+          Tierra de amaneceres claros, ríos cristalinos y la hospitalidad serena del piedemonte llanero.
         </p>
-      </div>
-    </div>
+      </header>
 
-    <!-- Quick Facts -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-guamal-green/10 text-guamal-green flex items-center justify-center flex-shrink-0">
-            <Clock size={24} />
-          </div>
-          <div>
-            <h4 class="font-bold text-gray-800">Distancia</h4>
-            <p class="text-sm text-gray-500">A 45 min de Villavicencio / 3.5 h de Bogotá</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-guamal-green/10 text-guamal-green flex items-center justify-center flex-shrink-0">
-            <Sun size={24} />
-          </div>
-          <div>
-            <h4 class="font-bold text-gray-800">Clima</h4>
-            <p class="text-sm text-gray-500">Cálido y agradable (28°C - 32°C promedio)</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-guamal-green/10 text-guamal-green flex items-center justify-center flex-shrink-0">
-            <MapPin size={24} />
-          </div>
-          <div>
-            <h4 class="font-bold text-gray-800">Región</h4>
-            <p class="text-sm text-gray-500">Subregión del Alto Ariari, Meta</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Main Destination Highlights -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 space-y-16">
-      
-      <!-- Río Humadea -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-        <div class="rounded-3xl overflow-hidden shadow-xl aspect-[4/3]">
-          <img src="https://images.unsplash.com/photo-1596489311497-6a56e1804d9c?q=80&w=800&auto=format&fit=crop" alt="Río Humadea" class="w-full h-full object-cover" />
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 border-y border-[#11221E]/14 py-8 mb-20">
+        <div>
+          <h2 class="font-sans text-base font-medium text-[#11221E]">Distancia</h2>
+          <p class="mt-1 text-sm text-[#445651]">45 min de Villavicencio · 3.5 h de Bogotá</p>
         </div>
         <div>
-          <span class="text-xs font-bold tracking-widest text-guamal-green uppercase mb-2 block">Atracción Principal</span>
-          <h2 class="text-3xl md:text-4xl font-serif font-bold text-guamal-green mb-4">El Famoso Río Humadea</h2>
-          <p class="text-gray-600 leading-relaxed font-light mb-6">
-            Uno de los atractivos ecoturísticos más queridos de los Llanos Orientales. Sus aguas refrescantes y limpias descienden de la cordillera, rodeadas de kioscos típicos donde podrás almorzar sancocho de gallina criolla o mojarra frita junto a la corriente.
-          </p>
-          <a 
-            href="https://maps.app.goo.gl/search/Rio+Humadea+Guamal" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 text-guamal-green font-bold hover:underline"
-          >
-            <Navigation size={18} />
-            Cómo llegar a Humadea en Google Maps
-          </a>
+          <h2 class="font-sans text-base font-medium text-[#11221E]">Clima</h2>
+          <p class="mt-1 text-sm text-[#445651] tabular-nums">Cálido y agradable, 28 °C a 32 °C promedio</p>
+        </div>
+        <div>
+          <h2 class="font-sans text-base font-medium text-[#11221E]">Ubicación</h2>
+          <p class="mt-1 text-sm text-[#445651]">Subregión del Alto Ariari, Meta</p>
         </div>
       </div>
 
-      <!-- Llanero Culture & Flavors -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center lg:flex-row-reverse">
-        <div class="order-2 lg:order-1">
-          <span class="text-xs font-bold tracking-widest text-guamal-green uppercase mb-2 block">Identidad Llanera</span>
-          <h2 class="text-3xl md:text-4xl font-serif font-bold text-guamal-green mb-4">Cultura, Joropo y Sabores</h2>
-          <p class="text-gray-600 leading-relaxed font-light mb-6">
-            Guamal es tierra ganadera y agrícola, cuna de amables pobladores que conservan con orgullo las costumbres de los vaqueros llaneros. Disfruta de la música llanera en vivo, atardeceres de postales y una gastronomía que deleita a cualquier paladar.
-          </p>
-          <ul class="space-y-2 text-sm text-gray-700 mb-8">
-            <li class="flex items-center gap-2">✓ Deliciosa carne a la perra y carne a la llanera</li>
-            <li class="flex items-center gap-2">✓ Variedad de frutas tropicales del Ariari</li>
-            <li class="flex items-center gap-2">✓ Artesanías típicas en cuero y madera</li>
-          </ul>
-        </div>
-        <div class="rounded-3xl overflow-hidden shadow-xl aspect-[4/3] order-1 lg:order-2">
-          <img src="https://images.unsplash.com/photo-1563212004-9580b3950244?q=80&w=800&auto=format&fit=crop" alt="Paisaje y cultura" class="w-full h-full object-cover" />
-        </div>
+      <div class="divide-y divide-[#11221E]/12">
+        <article class="py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div class="lg:col-span-7 rounded-2xl overflow-hidden aspect-[16/10] bg-[#11221E]/10" data-curtain>
+            <img
+              src="/images/gallery-river.jpg"
+              alt="Río Humadea en Guamal, Meta"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <div class="lg:col-span-5" data-reveal>
+            <h2 class="font-display-serif text-3xl sm:text-5xl font-light tracking-[-0.03em]">
+              El río Humadea
+            </h2>
+            <p class="mt-4 text-base text-[#445651] leading-relaxed">
+              Aguas transparentes y templadas que descienden de la cordillera, con pozos naturales de piedra y quioscos donde probar sancocho criollo y mojarra frita junto a la corriente.
+            </p>
+            <a
+              href="https://maps.app.goo.gl/search/Rio+Humadea+Guamal"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#11221E] underline underline-offset-4 hover:text-[#2A587D] transition-colors"
+            >
+              <span>Ver ruta en Google Maps</span>
+              <ArrowUpRight size={15} />
+            </a>
+          </div>
+        </article>
+
+        <article class="py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div class="lg:col-span-7 lg:order-2 rounded-2xl overflow-hidden aspect-[16/10] bg-[#11221E]/10" data-curtain>
+            <img
+              src="/images/gallery-sunrise.jpg"
+              alt="Amaneceres llaneros en Guamal, Meta"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <div class="lg:col-span-5 lg:order-1" data-reveal>
+            <h2 class="font-display-serif text-3xl sm:text-5xl font-light tracking-[-0.03em]">
+              Cultura, joropo y sabores
+            </h2>
+            <p class="mt-4 text-base text-[#445651] leading-relaxed">
+              Guamal une la tradición ganadera, fincas de cacao fino y una cocina honesta: carne a la llanera, pan de arroz crujiente y frutas recién cosechadas del Ariari.
+            </p>
+            <ul class="mt-5 space-y-2 text-sm text-[#445651]">
+              <li>Carne a la llanera y a la perra al fuego lento</li>
+              <li>Ruta agroturística del cacao fino de aroma</li>
+              <li>Artesanías locales en cuero y madera</li>
+            </ul>
+          </div>
+        </article>
       </div>
 
-      <!-- Stay in Guamal CTA -->
-      <div class="bg-guamal-green text-white rounded-3xl p-10 md:p-14 text-center shadow-2xl">
-        <h3 class="text-3xl md:text-4xl font-serif font-bold mb-4">¿Listo para vivir la magia de Guamal?</h3>
-        <p class="text-guamal-cream/90 text-lg max-w-xl mx-auto mb-8 font-light">
-          Hospédate en Guamal Mini Barrio, tu base de descanso perfecta para explorar todo lo que nuestra región tiene para ofrecer.
+      <section class="mt-16 rounded-3xl bg-[#11221E] text-[#F6F3EC] px-8 sm:px-14 py-14 sm:py-20 text-center" data-reveal>
+        <h2 class="font-display-serif text-[clamp(2.1rem,4.5vw,3.75rem)] font-light leading-[1.06] tracking-[-0.03em] max-w-2xl mx-auto">
+          Haz de Villa MCJ tu base para explorar el Meta
+        </h2>
+        <p class="mt-4 text-base text-[#F6F3EC]/75 max-w-xl mx-auto">
+          Descansa en cabañas privadas y sal cada mañana a descubrir los ríos, cascadas y sabores de la región.
         </p>
-        <div class="flex flex-wrap justify-center gap-4">
-          <button 
+        <div class="mt-8 flex flex-wrap justify-center items-center gap-5">
+          <button
             id="guamal-page-book-btn"
-            class="bg-white text-guamal-green hover:bg-gray-100 px-8 py-4 rounded-full font-bold shadow-lg transition-all flex items-center gap-2 cursor-pointer"
+            type="button"
+            class="btn-editorial inline-flex items-center gap-2.5 rounded-full bg-[#F6F3EC] hover:bg-white text-[#11221E] px-7 py-3.5 text-sm font-medium cursor-pointer"
           >
-            <Sparkles size={18} />
-            Ver Disponibilidad de Casas
+            <span>Ver disponibilidad</span>
+            <ArrowRight size={15} />
           </button>
-          <a 
-            href="/alojamiento" 
-            class="border border-white/40 hover:border-white text-white px-8 py-4 rounded-full font-medium transition-colors"
+          <a
+            href="/alojamiento"
+            class="text-sm font-medium text-[#F6F3EC]/85 hover:text-white underline underline-offset-4"
           >
-            Conocer nuestras Cabañas
+            Ver cabañas
           </a>
         </div>
-      </div>
-
+      </section>
     </div>
   </main>
 
@@ -133,17 +120,12 @@ import { MapPin, Navigation, Sun, Clock, Sparkles } from 'lucide-astro';
 
 <script>
   import { isBookingModalOpen } from '../store/uiStore';
-
   function initGuamalBtn() {
     const btn = document.getElementById('guamal-page-book-btn');
-    if (btn) {
-      btn.onclick = (e) => {
-        e.preventDefault();
-        isBookingModalOpen.set(true);
-      };
-    }
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', () => isBookingModalOpen.set(true));
   }
-
   initGuamalBtn();
   document.addEventListener('astro:page-load', initGuamalBtn);
 </script>

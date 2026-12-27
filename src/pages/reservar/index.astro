@@ -6,26 +6,29 @@ import { BookingSearch } from '../../components/home/BookingSearch';
 ---
 
 <BaseLayout title="Reservar">
-  <Navbar client:load />
-  
-  <main class="relative min-h-screen flex items-center justify-center pt-20">
-    <div class="absolute inset-0 z-0">
-      <img src="https://images.unsplash.com/photo-1542314831-c5a4d40715af?q=80&w=2000&auto=format&fit=crop" alt="Background" class="w-full h-full object-cover" />
-      <div class="absolute inset-0 bg-black/40"></div>
-    </div>
+  <Navbar client:load tone="dark" />
 
-    <div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-32 pt-16">
-      <div class="text-center max-w-3xl mx-auto mb-16">
-        <span class="text-sm font-bold tracking-widest text-guamal-cream uppercase mb-4 block drop-shadow-md">Motor de Reservas</span>
-        <h1 class="text-5xl md:text-6xl font-serif font-bold text-white mb-6 drop-shadow-lg">Tu descanso comienza aquí</h1>
-        <p class="text-xl text-white/90 drop-shadow-md">Ingresa tus fechas para consultar disponibilidad y precios en tiempo real.</p>
+  <main class="relative min-h-[100svh] flex items-center justify-center pt-28 pb-20 bg-[#0A110F] text-[#F6F3EC] overflow-hidden">
+    <img
+      src="/images/cabin-palma-real.jpg"
+      alt="Refugio Palma Real en Villa MCJ"
+      class="absolute inset-0 w-full h-full object-cover opacity-45"
+    />
+    <div class="absolute inset-0 bg-gradient-to-b from-[#0A110F]/75 via-[#0A110F]/55 to-[#0A110F]/90"></div>
+
+    <div class="relative z-10 w-full max-w-5xl mx-auto px-6 sm:px-10">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <h1 class="font-display-serif text-[clamp(2.8rem,6.5vw,5rem)] font-light leading-[0.98] tracking-[-0.035em]">
+          Tu descanso comienza aquí
+        </h1>
+        <p class="mt-4 text-base sm:text-lg font-light text-[#F6F3EC]/80">
+          Ingresa tus fechas para consultar disponibilidad y tarifas en tiempo real.
+        </p>
       </div>
 
-      <div class="w-full mt-12 pb-16">
-        <BookingSearch client:load />
-      </div>
+      <BookingSearch client:load />
     </div>
   </main>
-  
+
   <Footer />
 </BaseLayout>
