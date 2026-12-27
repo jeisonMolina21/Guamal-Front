@@ -598,7 +598,7 @@ export const ConciergeWidget: React.FC = () => {
           bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
           right: 'calc(1.25rem + env(safe-area-inset-right, 0px))',
         }}
-        className="fixed z-[85] pointer-events-auto"
+        className={`fixed z-[85] ${hydrated && chromeVisible && !isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
       >
         <AnimatePresence>
           {hydrated && (chromeVisible || isOpen) && !isOpen && (

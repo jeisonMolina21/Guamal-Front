@@ -323,19 +323,19 @@ export function Navbar({
                   {liveSettings.whatsappDisplay || SITE.phoneDisplay}
                 </a>
                 {user ? (
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
                     {isStaffRole(user.role) && (
-                      <a href="/admin" className="text-[#D49A3A] underline underline-offset-4">
+                      <a href="/admin" className="py-2.5 px-2.5 text-[#D49A3A] underline underline-offset-4">
                         Panel
                       </a>
                     )}
-                    <a href="/mi-cuenta" className="text-[#F6F3EC] underline underline-offset-4">
+                    <a href="/mi-cuenta" className="py-2.5 px-2.5 text-[#F6F3EC] underline underline-offset-4">
                       Mi cuenta
                     </a>
                     <button
                       type="button"
                       onClick={() => clearAuthSession()}
-                      className="text-rose-300 underline underline-offset-4 cursor-pointer"
+                      className="py-2.5 px-2.5 text-rose-300 underline underline-offset-4 cursor-pointer"
                     >
                       Salir
                     </button>
@@ -347,7 +347,7 @@ export function Navbar({
                       setMenuOpen(false);
                       isAuthModalOpen.set(true);
                     }}
-                    className="text-[#F6F3EC] underline underline-offset-4 cursor-pointer"
+                    className="py-2.5 px-3 text-[#F6F3EC] underline underline-offset-4 cursor-pointer"
                   >
                     Ingresar
                   </button>
