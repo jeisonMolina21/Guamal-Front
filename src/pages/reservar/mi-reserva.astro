@@ -4,11 +4,20 @@ import { Navbar } from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer.astro';
 ---
 
-<BaseLayout title="Mi reserva">
+<BaseLayout title="Mi reserva • Villa MCJ">
   <Navbar client:load tone="dark" />
 
   <main class="flex-grow pt-32 pb-28 px-6 bg-[#0A110F] text-[#F6F3EC] min-h-[100svh]">
     <div class="max-w-2xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <a href="/" class="text-xs text-[#F6F3EC]/60 hover:text-[#F6F3EC] transition-colors">
+          ← Volver a Villa MCJ
+        </a>
+        <a id="account-shortcut" href="/mi-cuenta" class="hidden text-xs text-[#D49A3A] underline underline-offset-4">
+          Ver todas mis reservas en Mi cuenta →
+        </a>
+      </div>
+
       <h1 class="font-display-serif text-[clamp(2.5rem,5.5vw,4.2rem)] font-light tracking-[-0.03em]">
         Mi reserva
       </h1>
@@ -43,6 +52,7 @@ import Footer from '../../components/layout/Footer.astro';
 <script>
   import { api } from '../../services/api';
   import { publicSettings } from '../../store/settingsStore';
+  import { currentUser } from '../../store/authStore';
   import { buildWhatsAppUrl, formatCOP } from '../../utils/formatters';
   import { RESERVATION_STATUS_LABELS } from '../../utils/constants';
 
@@ -62,17 +72,33 @@ import Footer from '../../components/layout/Footer.astro';
     const input = document.getElementById('lookup-code') as HTMLInputElement | null;
     const errBox = document.getElementById('lookup-error');
     const resultBox = document.getElementById('lookup-result');
+    const shortcut = document.getElementById('account-shortcut');
     if (!form || !input || !errBox || !resultBox) return;
+
+    const loggedUser = currentUser.get();
+    if (shortcut && loggedUser) {
+      shortcut.classList.remove('hidden');
+    }
 
     const renderReservation = (r: any) => {
       errBox.classList.add('hidden');
       resultBox.textContent = '';
 
+      const activeUser = currentUser.get();
+      const isExpired = Boolean(
+        r.status === 'PENDIENTE' &&
+          r.expiresAt &&
+          new Date(r.expiresAt).getTime() <= Date.now()
+      );
       const balanceDue = Number(r.balanceDue ?? 0);
       const depositRequired = Number(r.depositRequired ?? 0);
-      const canPay = (r.status === 'PENDIENTE' || r.status === 'CONFIRMADA') && balanceDue > 0;
-      const canCancel = r.status === 'PENDIENTE' || r.status === 'CONFIRMADA';
+      const canPay = (r.status === 'PENDIENTE' || r.status === 'CONFIRMADA') && !isExpired && balanceDue > 0;
+      const canCancel = (r.status === 'PENDIENTE' || r.status === 'CONFIRMADA') && !isExpired;
       const codeLabel = r.reservationCode || r.id;
+      const cabinsLabel =
+        Array.isArray(r.assignedCabins) && r.assignedCabins.length > 0
+          ? r.assignedCabins.map((c: any) => c.name).join(' + ')
+          : r.property?.name || 'Villa MCJ';
 
       // Header row
       const head = el('div', 'flex flex-wrap items-baseline justify-between gap-3 border-b border-white/12 pb-4');
@@ -83,8 +109,10 @@ import Footer from '../../components/layout/Footer.astro';
       );
       const badge = el(
         'span',
-        'px-3.5 py-1 rounded-full text-xs font-medium border border-white/20 text-[#D49A3A]',
-        RESERVATION_STATUS_LABELS[r.status] || String(r.status)
+        `px-3.5 py-1 rounded-full text-xs font-medium border ${
+          isExpired ? 'border-[#B85A3A]/50 text-[#F2A999]' : 'border-white/20 text-[#D49A3A]'
+        }`,
+        isExpired ? 'Expirada' : RESERVATION_STATUS_LABELS[r.status] || String(r.status)
       );
       head.append(headLeft, badge);
       resultBox.appendChild(head);
@@ -96,7 +124,7 @@ import Footer from '../../components/layout/Footer.astro';
         box.append(el('dt', 'text-[#F6F3EC]/55', label), el('dd', valueClass, val));
         dl.appendChild(box);
       };
-      addItem('Cabaña', r.property?.name || 'Villa MCJ');
+      addItem('Cabaña(s)', cabinsLabel);
       addItem('Huéspedes', `${r.guestsCount} personas`);
       addItem('Llegada', String(r.checkIn || '-'));
       addItem('Salida', String(r.checkOut || '-'));
@@ -104,7 +132,14 @@ import Footer from '../../components/layout/Footer.astro';
       addItem('Saldo pendiente', `${formatCOP(balanceDue)} COP`, 'mt-0.5 text-[#D49A3A] font-medium');
       resultBox.appendChild(dl);
 
-      if (r.status === 'PENDIENTE' && r.expiresAt) {
+      if (isExpired) {
+        const expNotice = el('div', 'p-4 rounded-2xl bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-xs text-[#F6F3EC] space-y-2');
+        expNotice.appendChild(el('p', '', 'El tiempo límite de esta reserva expiró. Crea una nueva solicitud para verificar disponibilidad actual.'));
+        const newBook = el('a', 'btn-editorial inline-flex items-center rounded-full bg-[#F6F3EC] text-[#11221E] px-4 py-2 text-xs font-medium', 'Nueva reserva');
+        newBook.href = '/reservar';
+        expNotice.appendChild(newBook);
+        resultBox.appendChild(expNotice);
+      } else if (r.status === 'PENDIENTE' && r.expiresAt) {
         const exp = new Date(r.expiresAt).toLocaleString('es-CO', {
           timeZone: 'America/Bogota',
           hour: '2-digit',
@@ -117,25 +152,46 @@ import Footer from '../../components/layout/Footer.astro';
         );
       }
 
+      // Safe payment summary shown only when backend confirms owner/staff JWT
+      if (Array.isArray(r.payments) && r.payments.length > 0) {
+        const payWrap = el('div', 'rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-2');
+        payWrap.appendChild(el('p', 'text-xs uppercase tracking-[0.12em] text-[#F6F3EC]/60', 'Historial de pagos'));
+        r.payments.forEach((p: any) => {
+          const row = el('div', 'flex items-center justify-between gap-2 text-xs tabular-nums');
+          row.append(
+            el('span', 'text-[#F6F3EC]/85', `${formatCOP(p.amount)} COP · ${p.method}${p.transactionId ? ` (${p.transactionId})` : ''}`),
+            el('span', 'text-[#D49A3A]', String(p.status))
+          );
+          payWrap.appendChild(row);
+        });
+        resultBox.appendChild(payWrap);
+      }
+
       const actions = el('div', 'flex flex-wrap gap-3 pt-2');
       const feedback = el('div', 'hidden p-4 rounded-2xl bg-white/[0.06] border border-white/12 text-sm space-y-2');
+      const payForm = el('form', 'hidden p-4 rounded-2xl bg-white/[0.05] border border-[#D49A3A]/35 space-y-3');
       const cancelForm = el('form', 'hidden p-4 rounded-2xl bg-white/[0.05] border border-[#B85A3A]/35 space-y-3');
+      let pendingPayOption: 'DEPOSIT' | 'FULL' = 'DEPOSIT';
 
-      const startPay = async (option: 'DEPOSIT' | 'FULL', btn: HTMLButtonElement) => {
-        btn.disabled = true;
-        const prevText = btn.textContent || '';
-        btn.textContent = 'Preparando pago...';
+      const executePay = async (option: 'DEPOSIT' | 'FULL', guestEmail?: string, triggerBtn?: HTMLButtonElement) => {
+        if (triggerBtn) {
+          triggerBtn.disabled = true;
+          triggerBtn.textContent = 'Preparando pago...';
+        }
         feedback.textContent = '';
         feedback.classList.add('hidden');
         try {
-          const out = await api.createCheckout(r.id, option);
+          const out = await api.createCheckout(r.id, option, guestEmail);
           if (!out.success) {
             feedback.textContent = out.error || 'No se pudo iniciar el pago.';
             feedback.classList.remove('hidden');
-            btn.disabled = false;
-            btn.textContent = prevText;
+            if (triggerBtn) {
+              triggerBtn.disabled = false;
+              triggerBtn.textContent = option === 'DEPOSIT' ? `Pagar anticipo (${formatCOP(depositRequired)})` : `Pagar saldo total (${formatCOP(balanceDue)})`;
+            }
             return;
           }
+          payForm.classList.add('hidden');
           if (out.gateway === 'wompi' && out.checkoutUrl) {
             window.location.href = out.checkoutUrl;
             return;
@@ -158,14 +214,28 @@ import Footer from '../../components/layout/Footer.astro';
           wa.rel = 'noopener noreferrer';
           feedback.appendChild(wa);
           feedback.classList.remove('hidden');
-          btn.disabled = false;
-          btn.textContent = prevText;
+          if (triggerBtn) {
+            triggerBtn.disabled = false;
+            triggerBtn.textContent = option === 'DEPOSIT' ? `Pagar anticipo (${formatCOP(depositRequired)})` : `Pagar saldo total (${formatCOP(balanceDue)})`;
+          }
         } catch {
           feedback.textContent = 'Error de conexión al iniciar el pago.';
           feedback.classList.remove('hidden');
-          btn.disabled = false;
-          btn.textContent = prevText;
+          if (triggerBtn) {
+            triggerBtn.disabled = false;
+            triggerBtn.textContent = option === 'DEPOSIT' ? `Pagar anticipo (${formatCOP(depositRequired)})` : `Pagar saldo total (${formatCOP(balanceDue)})`;
+          }
         }
+      };
+
+      const startPay = (option: 'DEPOSIT' | 'FULL', btn: HTMLButtonElement) => {
+        if (activeUser && Array.isArray(r.payments)) {
+          executePay(option, undefined, btn);
+          return;
+        }
+        pendingPayOption = option;
+        cancelForm.classList.add('hidden');
+        payForm.classList.remove('hidden');
       };
 
       if (canPay) {
@@ -179,21 +249,41 @@ import Footer from '../../components/layout/Footer.astro';
         fullBtn.type = 'button';
         fullBtn.addEventListener('click', () => startPay('FULL', fullBtn));
         actions.appendChild(fullBtn);
+
+        payForm.appendChild(el('p', 'text-xs text-[#F6F3EC]/85', 'Por seguridad, confirma el correo electrónico con el que hiciste la reserva para generar tu enlace de pago:'));
+        const payEmailInput = el('input', 'w-full bg-white/[0.06] border border-white/15 rounded-xl px-4 py-2.5 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:outline-none focus:border-[#D49A3A]');
+        payEmailInput.type = 'email';
+        payEmailInput.required = true;
+        payEmailInput.placeholder = 'tu@correo.com';
+        if (activeUser?.email) payEmailInput.value = activeUser.email;
+        const submitPay = el('button', 'btn-editorial rounded-full bg-[#D49A3A] hover:bg-[#c28a2e] text-[#11221E] px-5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50', 'Continuar al pago');
+        submitPay.type = 'submit';
+        payForm.append(payEmailInput, submitPay);
+        payForm.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          submitPay.disabled = true;
+          submitPay.textContent = 'Verificando...';
+          await executePay(pendingPayOption, payEmailInput.value.trim());
+          submitPay.disabled = false;
+          submitPay.textContent = 'Continuar al pago';
+        });
       }
 
       if (canCancel) {
         const cancelBtn = el('button', 'btn-editorial rounded-full border border-[#B85A3A]/50 text-[#F6F3EC]/85 hover:bg-[#B85A3A]/15 px-6 py-3 text-sm cursor-pointer', 'Cancelar reserva');
         cancelBtn.type = 'button';
         cancelBtn.addEventListener('click', () => {
+          payForm.classList.add('hidden');
           cancelForm.classList.toggle('hidden');
         });
         actions.appendChild(cancelBtn);
 
-        cancelForm.appendChild(el('p', 'text-xs text-[#F6F3EC]/80', 'Por seguridad, confirma el correo electrónico registrado en esta reserva:'));
+        cancelForm.appendChild(el('p', 'text-xs text-[#F6F3EC]/80', 'Por seguridad, confirma el correo electrónico asociado a esta reserva:'));
         const emailInput = el('input', 'w-full bg-white/[0.06] border border-white/15 rounded-xl px-4 py-2.5 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:outline-none focus:border-[#D49A3A]');
         emailInput.type = 'email';
         emailInput.required = true;
         emailInput.placeholder = 'tu@correo.com';
+        if (activeUser?.email) emailInput.value = activeUser.email;
         const submitCancel = el('button', 'btn-editorial rounded-full bg-[#B85A3A] hover:bg-[#A04B2E] text-white px-5 py-2.5 text-xs font-medium cursor-pointer disabled:opacity-50', 'Confirmar cancelación');
         submitCancel.type = 'submit';
         cancelForm.append(emailInput, submitCancel);
@@ -221,8 +311,17 @@ import Footer from '../../components/layout/Footer.astro';
         });
       }
 
+      const waSupport = el('a', 'btn-editorial rounded-full border border-white/15 text-[#F6F3EC]/80 hover:bg-white/10 px-5 py-3 text-sm', 'Soporte WhatsApp');
+      waSupport.href = buildWhatsAppUrl(
+        publicSettings.get().whatsappDigits,
+        `Hola Villa MCJ, tengo una consulta sobre la reserva ${codeLabel}.`
+      );
+      waSupport.target = '_blank';
+      waSupport.rel = 'noopener noreferrer';
+      actions.appendChild(waSupport);
+
       feedback.id = 'action-feedback';
-      resultBox.append(actions, cancelForm, feedback);
+      resultBox.append(actions, payForm, cancelForm, feedback);
       resultBox.classList.remove('hidden');
     };
 

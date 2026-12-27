@@ -65,7 +65,8 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
-  const monthlyRevenue = data?.monthlyRevenue || 0;
+  const monthlyRevenue = data?.monthlyRevenue;
+  const restrictedFinancials = Boolean(data?.restrictedFinancials);
   const occupancyRate = data?.occupancyRate || 0;
   const reservationsToday = data?.reservationsToday || 0;
   const checkinsToday = data?.checkinsToday || 0;
@@ -77,6 +78,17 @@ export const AdminDashboard: React.FC = () => {
 
   return (
     <div className="space-y-8">
+      {!data && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-800 flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle size={16} />
+            No se pudieron cargar las métricas desde el servidor. Verifica tu conexión o vuelve a iniciar sesión.
+          </span>
+          <button type="button" onClick={loadDashboard} className="px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-semibold cursor-pointer">
+            Reintentar
+          </button>
+        </div>
+      )}
       {/* QUICK ACTIONS BAR */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-guamal-green to-[#284E46] text-white p-6 rounded-3xl shadow-lg shadow-guamal-green/10">
         <div>
@@ -106,20 +118,33 @@ export const AdminDashboard: React.FC = () => {
 
       {/* 4 STATS CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Card 1: Ingresos del Mes */}
+        {/* Card 1: Ingresos del Mes (hidden for RECEPCIONISTA) */}
         <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all">
           <div className="flex justify-between items-start mb-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Ingresos (Mes en Curso)</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              {restrictedFinancials ? 'Cabañas Activas' : 'Ingresos (Mes en Curso)'}
+            </span>
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <DollarSign size={20} />
+              {restrictedFinancials ? <Home size={20} /> : <DollarSign size={20} />}
             </div>
           </div>
-          <div className="text-2xl font-bold text-gray-900 font-serif mb-1">
-            ${Number(monthlyRevenue).toLocaleString('es-CO')} <span className="text-xs font-sans text-gray-500 font-normal">COP</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
-            <TrendingUp size={14} /> Facturación activa en tiempo real
-          </div>
+          {restrictedFinancials ? (
+            <>
+              <div className="text-2xl font-bold text-gray-900 font-serif mb-1">
+                {data?.occupiedProperties ?? 0} / {data?.totalProperties ?? 0}
+              </div>
+              <div className="text-xs text-gray-500">Ocupadas hoy (vista operativa)</div>
+            </>
+          ) : (
+            <>
+              <div className="text-2xl font-bold text-gray-900 font-serif mb-1">
+                ${Number(monthlyRevenue || 0).toLocaleString('es-CO')} <span className="text-xs font-sans text-gray-500 font-normal">COP</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
+                <TrendingUp size={14} /> Facturación activa en tiempo real
+              </div>
+            </>
+          )}
         </div>
 
         {/* Card 2: Ocupación */}
@@ -169,7 +194,7 @@ export const AdminDashboard: React.FC = () => {
           <div className="text-2xl font-bold text-gray-900 font-serif mb-1">
             {pendingInquiries} <span className="text-xs font-sans text-gray-500 font-normal">por atender</span>
           </div>
-          <a href="/admin/huespedes" className="inline-flex items-center gap-1 text-xs text-amber-600 hover:text-amber-700 font-semibold">
+          <a href="/admin/huespedes?tab=inquiries" className="inline-flex items-center gap-1 text-xs text-amber-600 hover:text-amber-700 font-semibold">
             Responder en WhatsApp <ArrowUpRight size={12} />
           </a>
         </div>
@@ -200,7 +225,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div 
                     className="w-full max-w-[48px] bg-guamal-cream hover:bg-guamal-green rounded-t-2xl transition-all duration-300 relative group-hover:shadow-lg"
-                    style={{ height: `${Math.max(15, heightPercent)}%` }}
+                    style={{ height: item.revenue > 0 ? `${Math.max(4, heightPercent)}%` : '2px' }}
                   >
                     <div className="absolute inset-0 bg-gradient-to-t from-black/5 to-transparent rounded-t-2xl" />
                   </div>

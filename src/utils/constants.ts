@@ -4,6 +4,13 @@ export type UserRole = (typeof ALL_USER_ROLES)[number];
 export const STAFF_ROLES = ['SUPERADMIN', 'ADMINISTRADOR', 'RECEPCIONISTA'] as const;
 export const ADMIN_ROLES = ['SUPERADMIN', 'ADMINISTRADOR'] as const;
 
+export const ROLE_PRIORITY: Record<UserRole, number> = {
+  SUPERADMIN: 4,
+  ADMINISTRADOR: 3,
+  RECEPCIONISTA: 2,
+  USUARIO: 1,
+};
+
 export function isStaffRole(role?: string | null): boolean {
   return Boolean(role && (STAFF_ROLES as readonly string[]).includes(role));
 }

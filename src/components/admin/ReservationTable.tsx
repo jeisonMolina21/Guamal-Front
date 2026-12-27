@@ -191,8 +191,8 @@ export const ReservationTable: React.FC = () => {
                       <span className="text-xs text-gray-400 block tabular-nums">{res.guestsCount} personas</span>
                     </td>
                     <td className="p-4 text-xs text-gray-600 tabular-nums">
-                      <div>Llegada: {format(checkInDate, 'dd MMM yyyy', { locale: es })}</div>
-                      <div className="text-gray-400">Salida: {format(checkOutDate, 'dd MMM yyyy', { locale: es })}</div>
+                      <div>Llegada: {checkInDate ? format(checkInDate, 'dd MMM yyyy', { locale: es }) : '—'}</div>
+                      <div className="text-gray-400">Salida: {checkOutDate ? format(checkOutDate, 'dd MMM yyyy', { locale: es }) : '—'}</div>
                     </td>
                     <td className="p-4 text-right tabular-nums">
                       <div className="font-bold text-gray-900 text-sm">

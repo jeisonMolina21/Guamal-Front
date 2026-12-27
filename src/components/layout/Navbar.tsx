@@ -1,12 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Menu, X, Calendar, User, ArrowUpRight } from 'lucide-react';
+import { Menu, X, Calendar, User, ArrowUpRight, LogOut, Shield, ChevronDown } from 'lucide-react';
 import { useStore } from '@nanostores/react';
 import { isBookingModalOpen, isMobileMenuOpen, isHomeChromeVisible } from '../../store/uiStore';
-import { currentUser, isAuthModalOpen } from '../../store/authStore';
+import { currentUser, isAuthModalOpen, clearAuthSession, setAuthSession, type UserRole } from '../../store/authStore';
 import { SITE } from '../../config/site';
 import { publicSettings } from '../../store/settingsStore';
-import { isStaffRole } from '../../utils/constants';
+import { api } from '../../services/api';
+import { isStaffRole, ROLE_META, ROLE_PRIORITY } from '../../utils/constants';
 
 const NAV_LINKS = [
   { label: 'Cabañas', href: '/alojamiento' },
@@ -25,6 +26,12 @@ export function Navbar({
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [stepUpRole, setStepUpRole] = useState<UserRole | null>(null);
+  const [stepUpPassword, setStepUpPassword] = useState('');
+  const [stepUpError, setStepUpError] = useState('');
+  const [stepUpBusy, setStepUpBusy] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const menuOpen = useStore(isMobileMenuOpen);
   const chromeVisible = useStore(isHomeChromeVisible);
   const setMenuOpen = (open: boolean) => isMobileMenuOpen.set(open);
@@ -45,13 +52,55 @@ export function Navbar({
   }, []);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !userMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setUserMenuOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, [menuOpen, userMenuOpen]);
+
+  const handleSwitchRole = async (targetRole: UserRole, password?: string) => {
+    if (!user || targetRole === user.role) return;
+    const currentRank = ROLE_PRIORITY[user.role] ?? 1;
+    const targetRank = ROLE_PRIORITY[targetRole] ?? 1;
+    if (targetRank > currentRank && !password) {
+      setStepUpRole(targetRole);
+      setStepUpPassword('');
+      setStepUpError('');
+      setUserMenuOpen(false);
+      return;
+    }
+    setStepUpBusy(true);
+    setStepUpError('');
+    const out = await api.selectRole(targetRole, undefined, password);
+    setStepUpBusy(false);
+    if (!out.success || !out.token || !out.user) {
+      if (out.code === 'STEP_UP_REQUIRED') {
+        setStepUpRole(targetRole);
+        setStepUpError(out.error || 'Confirma tu contraseña.');
+        return;
+      }
+      setStepUpError(out.error || 'No se pudo cambiar el rol.');
+      return;
+    }
+    setAuthSession(out.token, out.user);
+    setStepUpRole(null);
+    setUserMenuOpen(false);
+    window.location.href = isStaffRole(out.user.role) ? '/admin' : '/mi-cuenta';
+  };
 
   const isNavVisible = !hideUntilScene2 || (hydrated && chromeVisible) || menuOpen;
   const onLight = tone === 'light' && !scrolled;
@@ -101,14 +150,89 @@ export function Navbar({
           {/* Compact actions */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {user ? (
-              <a
-                href={isStaffRole(user.role) ? '/admin' : '/reservar/mi-reserva'}
-                className={`btn-editorial inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-normal ${subtleBtn}`}
-                title={isStaffRole(user.role) ? `Panel de administración (${user.name})` : 'Mi reserva'}
-              >
-                <User size={15} />
-                <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
-              </a>
+              <div ref={userMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((o) => !o)}
+                  aria-haspopup="menu"
+                  aria-expanded={userMenuOpen}
+                  className={`btn-editorial inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-normal cursor-pointer ${subtleBtn}`}
+                >
+                  <User size={15} />
+                  <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
+                  <ChevronDown size={13} className="hidden sm:inline opacity-70" />
+                </button>
+                {userMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#0A110F] text-[#F6F3EC] border border-white/14 shadow-2xl p-2 z-[60]"
+                  >
+                    <div className="px-3 py-2 border-b border-white/10">
+                      <p className="text-sm font-medium truncate">{user.name}</p>
+                      <p className="text-[11px] uppercase tracking-[0.12em] text-[#D49A3A]">
+                        {ROLE_META[user.role]?.label || user.role}
+                      </p>
+                    </div>
+                    <div className="py-1 space-y-0.5">
+                      {isStaffRole(user.role) && (
+                        <a
+                          href="/admin"
+                          role="menuitem"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#F6F3EC]/90 hover:bg-white/10"
+                        >
+                          <Shield size={14} className="text-[#D49A3A]" />
+                          <span>Panel administrativo</span>
+                        </a>
+                      )}
+                      <a
+                        href="/mi-cuenta"
+                        role="menuitem"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#F6F3EC]/90 hover:bg-white/10"
+                      >
+                        <User size={14} />
+                        <span>Mi cuenta y reservas</span>
+                      </a>
+                    </div>
+                    {(user.availableRoles?.length || 0) > 1 && (
+                      <div className="py-1.5 border-t border-white/10">
+                        <p className="px-3 pb-1 text-[10px] uppercase tracking-[0.14em] text-[#F6F3EC]/45">
+                          Cambiar rol
+                        </p>
+                        <div className="flex flex-wrap gap-1 px-2">
+                          {user.availableRoles!.map((r) => (
+                            <button
+                              key={r}
+                              type="button"
+                              disabled={r === user.role}
+                              onClick={() => handleSwitchRole(r)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] border cursor-pointer disabled:cursor-default ${
+                                r === user.role
+                                  ? 'bg-[#D49A3A]/20 border-[#D49A3A]/50 text-[#D49A3A]'
+                                  : 'border-white/15 text-[#F6F3EC]/75 hover:bg-white/10'
+                              }`}
+                            >
+                              {ROLE_META[r]?.label || r}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="pt-1 border-t border-white/10">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => clearAuthSession()}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                      >
+                        <LogOut size={14} />
+                        <span>Cerrar sesión</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <button
                 type="button"
@@ -199,9 +323,23 @@ export function Navbar({
                   {liveSettings.whatsappDisplay || SITE.phoneDisplay}
                 </a>
                 {user ? (
-                  <a href={isStaffRole(user.role) ? '/admin' : '/reservar/mi-reserva'} className="text-[#F6F3EC] underline underline-offset-4">
-                    {isStaffRole(user.role) ? 'Panel' : 'Mi reserva'}
-                  </a>
+                  <div className="flex items-center gap-4">
+                    {isStaffRole(user.role) && (
+                      <a href="/admin" className="text-[#D49A3A] underline underline-offset-4">
+                        Panel
+                      </a>
+                    )}
+                    <a href="/mi-cuenta" className="text-[#F6F3EC] underline underline-offset-4">
+                      Mi cuenta
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => clearAuthSession()}
+                      className="text-rose-300 underline underline-offset-4 cursor-pointer"
+                    >
+                      Salir
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -219,6 +357,67 @@ export function Navbar({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {stepUpRole && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#0A110F]/75 backdrop-blur-sm"
+          onClick={() => !stepUpBusy && setStepUpRole(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirmar cambio de rol"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0A110F] text-[#F6F3EC] border border-white/15 p-7 space-y-4 shadow-2xl"
+          >
+            <h3 className="font-display-serif text-2xl font-light">
+              Cambiar a {ROLE_META[stepUpRole]?.label || stepUpRole}
+            </h3>
+            <p className="text-xs text-[#F6F3EC]/70">
+              Confirma tu contraseña para activar un rol con mayores permisos.
+            </p>
+            {stepUpError && (
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/35 text-xs text-rose-100">
+                {stepUpError}
+              </div>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSwitchRole(stepUpRole, stepUpPassword);
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="password"
+                required
+                autoFocus
+                value={stepUpPassword}
+                onChange={(e) => setStepUpPassword(e.target.value)}
+                placeholder="Tu contraseña"
+                className="w-full rounded-2xl bg-white/[0.08] border border-white/20 px-4 py-2.5 text-base text-[#F6F3EC] focus:outline-none focus:border-[#D49A3A]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={stepUpBusy}
+                  onClick={() => setStepUpRole(null)}
+                  className="px-4 py-2 rounded-full border border-white/20 text-xs text-[#F6F3EC]/80 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={stepUpBusy}
+                  className="px-5 py-2 rounded-full bg-[#F6F3EC] text-[#11221E] text-xs font-medium cursor-pointer disabled:opacity-50"
+                >
+                  {stepUpBusy ? 'Verificando...' : 'Confirmar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

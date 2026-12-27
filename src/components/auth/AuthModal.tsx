@@ -18,6 +18,8 @@ export const AuthModal: React.FC = () => {
   const user = useStore(currentUser);
   const reduce = useReducedMotion();
 
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,18 +49,42 @@ export const AuthModal: React.FC = () => {
 
   const handleClose = () => {
     isAuthModalOpen.set(false);
+    setEmail('');
+    setPassword('');
+    setFullName('');
+    setMode('login');
     resetRoleSelection();
   };
 
   const finishSession = (token: string, loggedUser: any) => {
     setAuthSession(token, loggedUser);
     isAuthModalOpen.set(false);
+    setPassword('');
     resetRoleSelection();
     if (isStaffRole(loggedUser.role)) {
       window.location.href = '/admin';
-    } else {
+    } else if (window.location.pathname.startsWith('/mi-cuenta')) {
       window.location.reload();
+    } else {
+      window.location.href = '/mi-cuenta';
     }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    const res = await api.register({
+      name: fullName.trim(),
+      email: email.trim(),
+      password,
+    });
+    if (!res.success || !res.token || !res.user) {
+      setError(res.error || 'No se pudo crear la cuenta.');
+      setLoading(false);
+      return;
+    }
+    finishSession(res.token, res.user);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -125,7 +151,7 @@ export const AuthModal: React.FC = () => {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Acceso administrativo Villa MCJ"
+            aria-label="Acceso a tu cuenta Villa MCJ"
             initial={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.96) translate3d(0, 12px, 0)' }}
             animate={{ opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' }}
             exit={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.97) translate3d(0, 8px, 0)' }}
@@ -135,12 +161,14 @@ export const AuthModal: React.FC = () => {
             <div className="p-7 pb-5 border-b border-white/12 flex items-start justify-between gap-4">
               <div>
                 <h2 className="font-display-serif text-3xl font-light text-[#F6F3EC]">
-                  {selectionToken ? 'Elige tu rol' : 'Ingresar'}
+                  {selectionToken ? 'Elige tu rol' : mode === 'register' ? 'Crear cuenta' : 'Ingresar'}
                 </h2>
                 <p className="mt-1 text-sm text-[#F6F3EC]/65">
                   {selectionToken
                     ? `Hola, ${previewName}. Selecciona con qué rol deseas ingresar.`
-                    : 'Acceso al panel de gestión de Villa MCJ'}
+                    : mode === 'register'
+                      ? 'Regístrate para ver y gestionar tus reservas en Villa MCJ'
+                      : 'Acceso para huéspedes y equipo de Villa MCJ'}
                 </p>
               </div>
               <button
@@ -172,10 +200,16 @@ export const AuthModal: React.FC = () => {
                         Ir al panel administrativo
                       </a>
                     )}
+                    <a
+                      href="/mi-cuenta"
+                      className="btn-editorial w-full py-3 rounded-full border border-white/25 text-[#F6F3EC] hover:bg-white/10 text-sm text-center"
+                    >
+                      Mi cuenta y reservas
+                    </a>
                     <button
                       type="button"
-                      onClick={clearAuthSession}
-                      className="btn-editorial w-full py-3 rounded-full border border-white/20 text-[#F6F3EC]/85 hover:bg-white/10 text-sm cursor-pointer"
+                      onClick={() => clearAuthSession()}
+                      className="btn-editorial w-full py-3 rounded-full border border-rose-400/35 text-rose-200 hover:bg-rose-500/15 text-sm cursor-pointer"
                     >
                       Cerrar sesión
                     </button>
@@ -223,11 +257,51 @@ export const AuthModal: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleLogin} className="space-y-4">
+                <form onSubmit={mode === 'register' ? handleRegister : handleLogin} className="space-y-4">
+                  <div className="grid grid-cols-2 p-1 rounded-full bg-white/[0.06] border border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => { setMode('login'); setError(''); }}
+                      className={`py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                        mode === 'login' ? 'bg-[#F6F3EC] text-[#11221E]' : 'text-[#F6F3EC]/70 hover:text-[#F6F3EC]'
+                      }`}
+                    >
+                      Iniciar sesión
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setMode('register'); setError(''); }}
+                      className={`py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                        mode === 'register' ? 'bg-[#F6F3EC] text-[#11221E]' : 'text-[#F6F3EC]/70 hover:text-[#F6F3EC]'
+                      }`}
+                    >
+                      Crear cuenta
+                    </button>
+                  </div>
+
                   {error && (
                     <div className="p-3.5 rounded-2xl bg-[#B85A3A]/15 border border-[#B85A3A]/40 text-[#F6F3EC] text-sm flex items-start gap-2.5">
                       <AlertCircle size={16} className="shrink-0 mt-0.5 text-[#D49A3A]" />
                       <span>{error}</span>
+                    </div>
+                  )}
+
+                  {mode === 'register' && (
+                    <div>
+                      <label htmlFor="auth-modal-name" className="block text-sm text-[#F6F3EC]/80 mb-1.5">
+                        Nombre completo
+                      </label>
+                      <input
+                        id="auth-modal-name"
+                        type="text"
+                        required
+                        minLength={2}
+                        autoComplete="name"
+                        placeholder="Tu nombre"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="w-full bg-white/[0.06] border border-white/15 rounded-2xl px-4 py-3 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:outline-none focus:border-[#D49A3A] transition-colors"
+                      />
                     </div>
                   )}
 
@@ -260,8 +334,9 @@ export const AuthModal: React.FC = () => {
                         id="auth-modal-password"
                         type={showPassword ? 'text' : 'password'}
                         required
-                        autoComplete="current-password"
-                        placeholder="••••••••"
+                        autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                        minLength={mode === 'register' ? 8 : undefined}
+                        placeholder={mode === 'register' ? 'Mínimo 8 caracteres' : '••••••••'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         className="w-full bg-white/[0.06] border border-white/15 rounded-2xl pl-10 pr-11 py-3 text-base text-[#F6F3EC] placeholder:text-[#F6F3EC]/35 focus:outline-none focus:border-[#D49A3A] transition-colors"
@@ -287,7 +362,7 @@ export const AuthModal: React.FC = () => {
                     ) : (
                       <>
                         <LogIn size={16} />
-                        <span>Iniciar sesión</span>
+                        <span>{mode === 'register' ? 'Crear cuenta' : 'Iniciar sesión'}</span>
                       </>
                     )}
                   </button>

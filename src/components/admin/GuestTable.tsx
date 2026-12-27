@@ -1,16 +1,20 @@
 import React, { useState, useEffect } from 'react';
+import { useStore } from '@nanostores/react';
 import { 
   Mail, Phone, UserCircle2, MessageSquare, Calendar, Users, 
   ExternalLink, Search, Download, Plus, Edit2, Trash2, X, Check, 
   AlertCircle, Tag, Clock 
 } from 'lucide-react';
 import { api, type Inquiry } from '../../services/api';
+import { currentUser } from '../../store/authStore';
+import { isAdminRole, DEFAULT_BRAND_NAME } from '../../utils/constants';
 import { exportToCSV } from '../../utils/exportToExcel';
 import { buildWhatsAppUrl } from '../../utils/formatters';
-import { DEFAULT_BRAND_NAME } from '../../utils/constants';
 import './GuestTable.css';
 
 export const GuestTable: React.FC = () => {
+  const loggedUser = useStore(currentUser);
+  const isAdmin = isAdminRole(loggedUser?.role);
   const [activeTab, setActiveTab] = useState<'guests' | 'inquiries'>(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'inquiries') {
       return 'inquiries';
@@ -386,7 +390,7 @@ export const GuestTable: React.FC = () => {
                       </td>
                       <td className="p-4 text-center">
                         <span className="inline-flex items-center justify-center bg-gray-100 text-gray-800 font-bold px-3 py-1 rounded-full text-xs">
-                          {guest.totalStays || (guest.reservations ? guest.reservations.length : 1)}
+                          {guest.totalStays ?? guest.reservations?.length ?? 0}
                         </span>
                       </td>
                       <td className="p-4 text-right font-bold text-gray-800 text-xs">
@@ -410,13 +414,15 @@ export const GuestTable: React.FC = () => {
                           >
                             <ExternalLink size={12} /> WhatsApp
                           </a>
-                          <button
-                            onClick={() => handleDeleteGuest(guest)}
-                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                            title="Eliminar Huésped"
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              onClick={() => handleDeleteGuest(guest)}
+                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              title="Eliminar Huésped"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

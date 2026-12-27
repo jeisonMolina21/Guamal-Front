@@ -244,8 +244,10 @@ export const TimelineCalendar: React.FC = () => {
                         const spanDays = Math.max(1, calcNights(effectiveStart, effectiveEnd));
                         const guestName = r.guest?.fullName || 'Huésped';
                         const cls = STATUS_STYLE[r.status] || 'bg-gray-200 text-gray-800';
-                        const inLabel = format(parseLocalDate(r.checkIn), 'dd/MM');
-                        const outLabel = format(parseLocalDate(r.checkOut), 'dd/MM');
+                        const parsedIn = parseLocalDate(r.checkIn);
+                        const parsedOut = parseLocalDate(r.checkOut);
+                        const inLabel = parsedIn ? format(parsedIn, 'dd/MM') : '—';
+                        const outLabel = parsedOut ? format(parsedOut, 'dd/MM') : '—';
 
                         return (
                           <div

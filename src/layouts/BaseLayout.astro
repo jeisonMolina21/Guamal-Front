@@ -108,6 +108,32 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | un
       import { API_URL } from '../services/api';
       import { applyLiveSettingsToDom, loadPublicSettings } from '../store/settingsStore';
       import { isHomeChromeVisible } from '../store/uiStore';
+      import { currentUser } from '../store/authStore';
+
+      async function verifyPublicSession() {
+        const token = localStorage.getItem('guamal_token');
+        if (!token) return;
+        try {
+          const res = await fetch(`${API_URL}/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.status === 401) {
+            localStorage.removeItem('guamal_token');
+            localStorage.removeItem('guamal_user');
+            currentUser.set(null);
+            return;
+          }
+          if (res.ok) {
+            const json = await res.json().catch(() => null);
+            if (json?.user) {
+              localStorage.setItem('guamal_user', JSON.stringify(json.user));
+              currentUser.set(json.user);
+            }
+          }
+        } catch {
+          // keep local state when offline
+        }
+      }
 
       let cleanupChromeScroll: (() => void) | null = null;
 
@@ -167,6 +193,7 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | un
         initChromeVisibility();
         applyLiveSettingsToDom();
         loadPublicSettings(API_URL);
+        verifyPublicSession();
       }
       document.addEventListener('astro:page-load', syncSite);
       document.addEventListener('astro:before-swap', () => {

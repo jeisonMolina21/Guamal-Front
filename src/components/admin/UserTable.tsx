@@ -54,7 +54,7 @@ export function UserTable() {
   const [submitting, setSubmitting] = useState(false);
 
   const assignableRoles = useMemo(
-    () => ROLE_OPTIONS.filter((r) => isSuperadmin || r.value !== 'SUPERADMIN'),
+    () => ROLE_OPTIONS.filter((r) => isSuperadmin || (r.value !== 'SUPERADMIN' && r.value !== 'ADMINISTRADOR')),
     [isSuperadmin]
   );
 
@@ -82,14 +82,14 @@ export function UserTable() {
   useEffect(() => {
     if (!isCreateOpen && !editingUser) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !submitting) {
         setIsCreateOpen(false);
         setEditingUser(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isCreateOpen, editingUser]);
+  }, [isCreateOpen, editingUser, submitting]);
 
   const toggleRoleInList = (list: UserRole[], role: UserRole): UserRole[] => {
     if (list.includes(role)) {
@@ -314,7 +314,8 @@ export function UserTable() {
 
   const canModifyUser = (target: StaffUser) => {
     if (isSuperadmin) return true;
-    return !getUserRoles(target).includes('SUPERADMIN');
+    const roles = getUserRoles(target);
+    return !roles.includes('SUPERADMIN') && !roles.includes('ADMINISTRADOR') && target.id !== loggedInUser?.id;
   };
 
   return (

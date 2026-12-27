@@ -1,16 +1,24 @@
 import React, { useState, useEffect } from 'react';
+import { useStore } from '@nanostores/react';
 import { CreditCard, Download, Plus, Search, X, Check, AlertCircle } from 'lucide-react';
 import { api } from '../../services/api';
+import { currentUser } from '../../store/authStore';
+import { isAdminRole } from '../../utils/constants';
 import { exportToCSV } from '../../utils/exportToExcel';
 import './PaymentsTable.css';
 
 export const PaymentsTable: React.FC = () => {
+  const loggedUser = useStore(currentUser);
+  const isAdmin = isAdminRole(loggedUser?.role);
+
   const [payments, setPayments] = useState<any[]>([]);
   const [reservations, setReservations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('TODOS');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [modalError, setModalError] = useState('');
 
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -18,7 +26,7 @@ export const PaymentsTable: React.FC = () => {
     reservationId: '',
     amount: '',
     method: 'TRANSFERENCIA_BANCOLOMBIA',
-    status: 'APROBADO',
+    status: isAdmin ? 'APROBADO' : 'PENDIENTE',
     transactionId: '',
   });
 
@@ -39,6 +47,19 @@ export const PaymentsTable: React.FC = () => {
     loadData();
   }, []);
 
+  useEffect(() => {
+    setForm((prev) => ({ ...prev, status: isAdmin ? prev.status : 'PENDIENTE' }));
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!showModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) setShowModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showModal, submitting]);
+
   const showNotification = (text: string, type: 'success' | 'error' = 'success') => {
     setMessage({ type, text });
     setTimeout(() => setMessage(null), 4000);
@@ -58,23 +79,25 @@ export const PaymentsTable: React.FC = () => {
   const handleCreatePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.reservationId || !form.amount) return;
+    setModalError('');
     setSubmitting(true);
     const result = await api.createPayment({
       reservationId: form.reservationId,
       amount: Number(form.amount),
       method: form.method,
-      status: form.status,
+      status: isAdmin ? form.status : 'PENDIENTE',
       transactionId: form.transactionId.trim() || undefined,
     });
     setSubmitting(false);
 
     if (result.success) {
       setShowModal(false);
-      setForm({ reservationId: '', amount: '', method: 'TRANSFERENCIA_BANCOLOMBIA', status: 'APROBADO', transactionId: '' });
+      setModalError('');
+      setForm({ reservationId: '', amount: '', method: 'TRANSFERENCIA_BANCOLOMBIA', status: isAdmin ? 'APROBADO' : 'PENDIENTE', transactionId: '' });
       await loadData();
       showNotification('Pago registrado y saldo de reserva actualizado.');
     } else {
-      showNotification(result.error || 'Error al registrar el pago.', 'error');
+      setModalError(result.error || 'Error al registrar el pago.');
     }
   };
 
@@ -250,33 +273,53 @@ export const PaymentsTable: React.FC = () => {
                     <td className="p-4 text-xs text-gray-600 tabular-nums">{dateStr}</td>
                     <td className="p-4 text-center">
                       <div className="inline-flex items-center gap-2">
-                        <select
-                          value={payment.status || 'PENDIENTE'}
-                          disabled={payment.status === 'REEMBOLSADO'}
-                          onChange={(e) => handleStatusChange(payment.id, e.target.value)}
-                          className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
-                            isApproved
-                              ? 'bg-green-50 text-green-800 border-green-200'
-                              : payment.status === 'RECHAZADO'
-                                ? 'bg-red-50 text-red-800 border-red-200'
-                                : payment.status === 'REEMBOLSADO'
-                                  ? 'bg-purple-50 text-purple-800 border-purple-200'
-                                  : 'bg-yellow-50 text-yellow-800 border-yellow-200'
-                          }`}
-                        >
-                          <option value="APROBADO">APROBADO</option>
-                          <option value="PENDIENTE">PENDIENTE</option>
-                          <option value="RECHAZADO">RECHAZADO</option>
-                          {payment.status === 'REEMBOLSADO' && (
-                            <option value="REEMBOLSADO">REEMBOLSADO</option>
-                          )}
-                        </select>
-                        {isApproved && (
+                        {isAdmin ? (
+                          <select
+                            aria-label={`Estado del pago ${payment.transactionId || payment.id}`}
+                            value={payment.status || 'PENDIENTE'}
+                            disabled={payment.status === 'REEMBOLSADO' || payment.status === 'APROBADO'}
+                            onChange={(e) => handleStatusChange(payment.id, e.target.value)}
+                            className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer ${
+                              isApproved
+                                ? 'bg-green-50 text-green-800 border-green-200'
+                                : payment.status === 'RECHAZADO'
+                                  ? 'bg-red-50 text-red-800 border-red-200'
+                                  : payment.status === 'REEMBOLSADO'
+                                    ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                    : 'bg-yellow-50 text-yellow-800 border-yellow-200'
+                            }`}
+                          >
+                            <option value="PENDIENTE">PENDIENTE</option>
+                            <option value="APROBADO">APROBADO</option>
+                            <option value="RECHAZADO">RECHAZADO</option>
+                            {payment.status === 'REEMBOLSADO' && (
+                              <option value="REEMBOLSADO">REEMBOLSADO</option>
+                            )}
+                          </select>
+                        ) : (
+                          <span
+                            className={`text-xs font-bold px-3 py-1.5 rounded-xl border ${
+                              isApproved
+                                ? 'bg-green-50 text-green-800 border-green-200'
+                                : payment.status === 'RECHAZADO'
+                                  ? 'bg-red-50 text-red-800 border-red-200'
+                                  : payment.status === 'REEMBOLSADO'
+                                    ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                    : 'bg-yellow-50 text-yellow-800 border-yellow-200'
+                            }`}
+                          >
+                            {payment.status || 'PENDIENTE'}
+                          </span>
+                        )}
+                        {isAdmin && isApproved && (
                           <button
                             type="button"
+                            disabled={refundingId === payment.id}
                             onClick={async () => {
                               if (!confirm('¿Marcar este pago como reembolsado?')) return;
+                              setRefundingId(payment.id);
                               const res = await api.refundPayment(payment.id, 'Reembolso administrativo');
+                              setRefundingId(null);
                               if (res.success) {
                                 await loadData();
                                 showNotification('Pago reembolsado y saldo recalculado.');
@@ -284,9 +327,9 @@ export const PaymentsTable: React.FC = () => {
                                 showNotification(res.error || 'Error al reembolsar.', 'error');
                               }
                             }}
-                            className="text-xs text-purple-700 hover:underline font-medium cursor-pointer"
+                            className="text-xs text-purple-700 hover:underline font-medium cursor-pointer disabled:opacity-50"
                           >
-                            Reembolsar
+                            {refundingId === payment.id ? 'Procesando...' : 'Reembolsar'}
                           </button>
                         )}
                       </div>
@@ -310,6 +353,12 @@ export const PaymentsTable: React.FC = () => {
             </div>
 
             <form onSubmit={handleCreatePayment} className="space-y-4">
+              {modalError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+                  <AlertCircle size={14} className="shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Reserva</label>
                 <select
@@ -354,13 +403,14 @@ export const PaymentsTable: React.FC = () => {
                 <div>
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Estado</label>
                   <select
-                    value={form.status}
+                    disabled={!isAdmin}
+                    value={isAdmin ? form.status : 'PENDIENTE'}
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="w-full text-sm border border-gray-200 rounded-xl p-3 bg-gray-50"
+                    className="w-full text-sm border border-gray-200 rounded-xl p-3 bg-gray-50 disabled:opacity-70"
                   >
-                    <option value="APROBADO">Aprobado</option>
                     <option value="PENDIENTE">Pendiente</option>
-                    <option value="RECHAZADO">Rechazado</option>
+                    {isAdmin && <option value="APROBADO">Aprobado</option>}
+                    {isAdmin && <option value="RECHAZADO">Rechazado</option>}
                   </select>
                 </div>
               </div>
