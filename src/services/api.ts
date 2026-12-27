@@ -288,6 +288,30 @@ export const api = {
     }
   },
 
+  // --- AVAILABILITY CALENDAR (PUBLIC, NO PII) ---
+  getAvailabilityCalendar: async (
+    month: string,
+    months = 2,
+    propertyId?: string
+  ): Promise<{
+    from: string;
+    to: string;
+    totalActiveProperties: number;
+    fullyBookedDates: string[];
+    partialDates: Record<string, number>;
+    propertyBusyDates?: string[];
+  } | null> => {
+    try {
+      const params = new URLSearchParams({ month, months: String(months) });
+      if (propertyId) params.set('propertyId', propertyId);
+      const res = await fetch(`${API_URL}/properties/availability-calendar?${params.toString()}`);
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.error('Error fetching availability calendar:', e);
+    }
+    return null;
+  },
+
   // --- AVAILABILITY BLOCKS ---
   getBlocks: async (propertyId?: string): Promise<any[]> => {
     try {
