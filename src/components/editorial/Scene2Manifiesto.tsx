@@ -55,6 +55,7 @@ export function Scene2Manifiesto() {
   return (
     <section
       ref={sectionRef}
+      id="manifiesto"
       className="relative w-full bg-transparent text-[#11221E] px-6 sm:px-12 lg:px-16 pt-20 pb-20 sm:pt-28 sm:pb-24"
       aria-label="Esencia de Villa MCJ"
     >

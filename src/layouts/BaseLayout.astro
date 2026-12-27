@@ -107,6 +107,40 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | un
     <script>
       import { API_URL } from '../services/api';
       import { applyLiveSettingsToDom, loadPublicSettings } from '../store/settingsStore';
+      import { isHomeChromeVisible } from '../store/uiStore';
+
+      let cleanupChromeScroll: (() => void) | null = null;
+
+      function initChromeVisibility() {
+        if (cleanupChromeScroll) {
+          cleanupChromeScroll();
+          cleanupChromeScroll = null;
+        }
+        const scene2 = document.getElementById('manifiesto');
+        if (!scene2) {
+          isHomeChromeVisible.set(true);
+          return;
+        }
+
+        let raf = 0;
+        const evaluate = () => {
+          const rect = scene2.getBoundingClientRect();
+          isHomeChromeVisible.set(rect.bottom <= 140);
+        };
+        const onScroll = () => {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(evaluate);
+        };
+
+        evaluate();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll, { passive: true });
+        cleanupChromeScroll = () => {
+          cancelAnimationFrame(raf);
+          window.removeEventListener('scroll', onScroll);
+          window.removeEventListener('resize', onScroll);
+        };
+      }
 
       function initReveal() {
         const els = document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in), [data-curtain]:not(.is-in)');
@@ -130,10 +164,17 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID as string | un
       }
       function syncSite() {
         initReveal();
+        initChromeVisibility();
         applyLiveSettingsToDom();
         loadPublicSettings(API_URL);
       }
       document.addEventListener('astro:page-load', syncSite);
+      document.addEventListener('astro:before-swap', () => {
+        if (cleanupChromeScroll) {
+          cleanupChromeScroll();
+          cleanupChromeScroll = null;
+        }
+      });
     </script>
   </body>
 </html>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Menu, X, Calendar, User, ArrowUpRight } from 'lucide-react';
 import { useStore } from '@nanostores/react';
-import { isBookingModalOpen, isMobileMenuOpen } from '../../store/uiStore';
+import { isBookingModalOpen, isMobileMenuOpen, isHomeChromeVisible } from '../../store/uiStore';
 import { currentUser, isAuthModalOpen } from '../../store/authStore';
 import { SITE } from '../../config/site';
 import { publicSettings } from '../../store/settingsStore';
@@ -15,15 +15,28 @@ const NAV_LINKS = [
   { label: 'Contacto', href: '/contacto' },
 ];
 
-export function Navbar({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
+export function Navbar({
+  tone = 'dark',
+  hideUntilScene2 = false,
+}: {
+  tone?: 'dark' | 'light';
+  hideUntilScene2?: boolean;
+}) {
   const [scrolled, setScrolled] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const menuOpen = useStore(isMobileMenuOpen);
+  const chromeVisible = useStore(isHomeChromeVisible);
   const setMenuOpen = (open: boolean) => isMobileMenuOpen.set(open);
   const user = useStore(currentUser);
   const liveSettings = useStore(publicSettings);
   const reduce = useReducedMotion();
 
   useEffect(() => {
+    const scene2 = document.getElementById('manifiesto');
+    if (scene2) {
+      isHomeChromeVisible.set(scene2.getBoundingClientRect().bottom <= 140);
+    }
+    setHydrated(true);
     const onScroll = () => setScrolled(window.scrollY > 40);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -39,6 +52,7 @@ export function Navbar({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
+  const isNavVisible = !hideUntilScene2 || (hydrated && chromeVisible) || menuOpen;
   const onLight = tone === 'light' && !scrolled;
   const ink = onLight ? 'text-[#11221E]' : 'text-[#F6F3EC]';
   const subtleBtn = onLight
@@ -48,8 +62,14 @@ export function Navbar({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
   return (
     <>
       <header
-        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
-        className={`fixed top-0 left-0 right-0 z-50 transition-[background-color,border-color,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        aria-hidden={!isNavVisible}
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          visibility: isNavVisible ? 'visible' : 'hidden',
+        }}
+        className={`fixed top-0 left-0 right-0 z-50 transition-[opacity,transform,visibility,background-color,border-color,padding] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isNavVisible ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-4 pointer-events-none'
+        } ${
           scrolled
             ? 'surface-glass-dark py-3'
             : onLight

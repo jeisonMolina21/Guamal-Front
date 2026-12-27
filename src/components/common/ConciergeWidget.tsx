@@ -5,7 +5,7 @@ import {
   MapPin, Compass, ArrowRight, Phone, CheckCircle2, Home, HelpCircle 
 } from 'lucide-react';
 import { useStore } from '@nanostores/react';
-import { isBookingModalOpen, isMobileMenuOpen } from '../../store/uiStore';
+import { isBookingModalOpen, isMobileMenuOpen, isHomeChromeVisible } from '../../store/uiStore';
 import { reservationStore } from '../../store/reservationStore';
 import { api, MOCK_PROPERTIES } from '../../services/api';
 import { publicSettings } from '../../store/settingsStore';
@@ -26,10 +26,15 @@ interface ChatMessage {
 
 export const ConciergeWidget: React.FC = () => {
   const menuOpen = useStore(isMobileMenuOpen);
+  const chromeVisible = useStore(isHomeChromeVisible);
+  const [hydrated, setHydrated] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
   const [showIdleTooltip, setShowIdleTooltip] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
-  const [isScrolledPastHero, setIsScrolledPastHero] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
 
@@ -41,16 +46,6 @@ export const ConciergeWidget: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollTimer = useRef<NodeJS.Timeout | null>(null);
-
-  // Show floating trigger once past the opening hero (never auto-pop the toast over content/CTAs)
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolledPastHero(window.scrollY > 520);
-    };
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
 
   const getCurrentTime = () => {
     const now = new Date();
@@ -586,7 +581,7 @@ export const ConciergeWidget: React.FC = () => {
 
       {/* 3. The Floating Action Capsule Button: Hidden on Hero, Glassmorphic Translucent */}
       <AnimatePresence>
-        {(isScrolledPastHero || isOpen) && (
+        {(hydrated && (chromeVisible || isOpen)) && (
           <motion.button
             key="concierge-capsule-button"
             initial={{ opacity: 0, scale: 0.88, y: 16 }}
