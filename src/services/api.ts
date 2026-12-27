@@ -795,6 +795,46 @@ export const api = {
     }
   },
 
+  // --- AI CONCIERGE CHAT (n8n proxy + grounded local DB fallback) ---
+  sendChatMessage: async (payload: {
+    sessionId: string;
+    message: string;
+    context?: { page?: string; checkIn?: string | null; checkOut?: string | null; guests?: number | null };
+  }): Promise<{
+    success: boolean;
+    reply?: string;
+    intent?: string;
+    source?: 'n8n' | 'local';
+    quickReplies?: string[];
+    cards?: {
+      type: 'cabin' | 'package' | 'reservation';
+      id: string;
+      title: string;
+      subtitle: string;
+      pricePerNight?: number;
+      imageUrl?: string;
+      ctaLabel?: string;
+    }[];
+    action?: { type: 'OPEN_BOOKING' | 'OPEN_LOOKUP' | 'OPEN_LEAD_FORM'; payload?: Record<string, any> } | null;
+    handoff?: { channel: 'whatsapp'; reason: string; summary: string } | null;
+    error?: string;
+  }> => {
+    try {
+      const res = await fetch(`${API_URL}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await parseJsonSafe(res);
+      if (!res.ok || !json.reply) {
+        return { success: false, error: json.error || 'No se pudo procesar tu consulta.' };
+      }
+      return { success: true, ...json };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
   // --- ADMIN DASHBOARD ---
   getDashboardStats: async (): Promise<any | null> => {
     try {

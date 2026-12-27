@@ -1,99 +1,32 @@
-# 🏡 Guamal (Villa MCJ) - Frontend Web
+# Villa MCJ (Guamal, Meta) — Frontend Web
 
-[![Astro](https://img.shields.io/badge/Astro-7.3-BC52EE?logo=astro)](https://astro.build/)
-[![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react)](https://react.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-4.3-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+Portal web editorial, motor de reservas directas, portal de cliente (`/mi-cuenta` y `/reservar/mi-reserva`) y panel administrativo multi-rol (`/admin/*`) de **Villa MCJ** en Vereda Las Violetas, Guamal, Meta. Construido con **Astro 7**, **React 19**, **Tailwind CSS 4**, **Framer Motion**, **Lenis** y **Nanostores**.
 
-Portal web de residentes y administración para la comunidad y condominio **Villa MCJ / Guamal**. Desarrollado con **Astro 7**, componentes interactivos en **React 19** e islas de cliente optimizadas para carga ultrarrápida y SEO.
+> Documentación completa del ecosistema: [../DOCUMENTACION_TECNICA.md](../DOCUMENTACION_TECNICA.md)  
+> Bitácora detallada de UI: [BITACORA.md](BITACORA.md)
 
----
+## Páginas y Flujos (31 rutas estáticas)
+- **Editorial público:** `/`, `/alojamiento`, `/alojamiento/[id]`, `/experiencia`, `/galeria`, `/guamal`, `/contacto`.
+- **Legales (Colombia):** `/privacidad`, `/terminos`, `/politica-turismo`.
+- **Motor de reservas:** `/reservar`, `/reservar/disponibilidad`, `/reservar/checkout`, `/reservar/confirmacion`, `/reservar/mi-reserva` (búsqueda por código con verificación de correo para pago/cancelación).
+- **Cuentas y roles:** `/login` (Login, Registro de cliente y selector multi-rol), `AuthModal`, menú de sesión en `Navbar` (rol activo, switcher con step-up y logout) y `/mi-cuenta` (`ClientAccountPanel`: reservas propias, historial de pagos, perfil y cambio de contraseña).
+- **Panel administrativo (`/admin/*`):** Dashboard, Reservas, Calendario, Huéspedes y Consultas, Pagos, **Casas** (admin), **Usuarios y Equipo** (admin), **Reportes CSV** (admin) y **Configuración** (admin).
 
-## 🚀 Características Principales
+## Estructura (`src/`)
+- `pages/` — Rutas Astro (públicas, reservas, legales y `/admin/*`).
+- `layouts/` — `BaseLayout.astro` (público + verificación de sesión `/auth/me`) y `AdminLayout.astro` (guardia de rol + sidebar).
+- `components/` — `editorial/`, `layout/`, `auth/`, `booking/`, `common/` (`ConciergeWidget`), `home/`, `admin/`.
+- `store/` — `authStore`, `reservationStore`, `settingsStore`, `uiStore`.
+- `services/api.ts` — Cliente REST centralizado (`apiFetch`, `handleUnauthorized`, `authNoBodyHeaders`).
+- `utils/` — `bookingEngine`, `constants`, `exportToExcel`, `formatters`.
 
-* **Portal de Residentes:** Consulta de estado de cuenta, histórico de pagos y solicitud de reservas.
-* **Control de Accesos & Visitas:** Pre-registro de invitados con código de ingreso rápido para portería.
-* **Seguimiento de Paquetería:** Visualización en tiempo real de correspondencia y paquetes recibidos.
-* **Buzón PQRS:** Envío y seguimiento de peticiones, quejas y reclamos con la administración.
-* **Reserva de Zonas Comunes:** Calendario interactivo para kiosco, piscina, salón social y BBQ.
-* **Diseño Ultra Rápido (Islands Architecture):** Máximo rendimiento impulsado por la arquitectura de islas de Astro y micro-interacciones de **Framer Motion**.
+## Variables de Entorno
+- `PUBLIC_API_URL` (default prod: `https://api-villamcj.markivo.site/api`; local: `http://localhost:3000/api`).
+- `PUBLIC_WHATSAPP_NUMBER`, `PUBLIC_LEGAL_NAME`, `PUBLIC_NIT`, `PUBLIC_RNT_NUMBER`, `PUBLIC_PLAUSIBLE_DOMAIN`, `PUBLIC_GA_MEASUREMENT_ID` (opcionales).
 
----
-
-## 🛠️ Stack Tecnológico
-
-* **Framework Base:** [Astro 7](https://astro.build/)
-* **Integración UI:** [React 19](https://react.dev/) (`@astrojs/react`)
-* **Estilos:** [Tailwind CSS 4](https://tailwindcss.com/) (`@tailwindcss/vite`)
-* **Gestión de Estado:** [Nanostores](https://github.com/nanostores/nanostores) con persistencia local
-* **Animaciones:** [Framer Motion](https://www.framer.com/motion/)
-* **Iconografía:** `lucide-astro` y `lucide-react`
-* **Servidor Web Producción:** Nginx en contenedor Docker
-
----
-
-## 📂 Estructura del Proyecto
-
-```
-Front/
-├── public/                 # Recursos públicos, favicons e imágenes
-├── src/
-│   ├── components/         # Componentes Astro y componentes interactivos React
-│   ├── layouts/            # Plantillas maestras de diseño
-│   ├── pages/              # Enrutador basado en archivos de Astro (.astro)
-│   ├── stores/             # Almacenes de estado reactivos (Nanostores)
-│   ├── styles/             # Estilos globales de Tailwind
-│   └── types/              # Definiciones TypeScript de datos
-├── .env.example            # Plantilla de variables de entorno
-├── Dockerfile              # Empaquetado en contenedor Docker con Nginx
-├── nginx.conf              # Configuración de proxy y servidor Nginx
-├── astro.config.mjs        # Configuración de plugins y adaptadores Astro
-└── package.json            # Dependencias y scripts
-```
-
----
-
-## ⚙️ Configuración e Instalación
-
-### 1. Clonar el repositorio
-```bash
-git clone https://github.com/jeisonMolina21/Guamal-Front.git
-cd Guamal-Front
-```
-
-### 2. Instalar dependencias
-```bash
-npm install
-```
-
-### 3. Variables de entorno
-Copia `.env.example` a `.env`:
-```bash
-cp .env.example .env
-```
-
-Configura la URL de tu backend:
-```env
-PUBLIC_API_URL=http://localhost:3000
-```
-
----
-
-## ▶️ Scripts de Ejecución
-
+## Scripts
 | Comando | Descripción |
 |---|---|
-| `npm run dev` | Inicia el servidor de desarrollo local en `http://localhost:4321`. |
-| `npm run build` | Compila el sitio estático optimizado en la carpeta `dist/`. |
-| `npm run preview` | Previsualiza localmente el sitio compilado antes del despliegue. |
-
----
-
-## 🔗 Repositorio Backend Relacionado
-Este portal consume los servicios de la API:  
-👉 [Guamal-Back](https://github.com/jeisonMolina21/Guamal-Back)
-
----
-
-## 📄 Licencia
-Este proyecto es privado e institucional.
+| `npm run dev` | Servidor local (`http://localhost:4321`). |
+| `npm run build` | Compila el sitio estático en `dist/` (incluye `sitemap-index.xml`). |
+| `npm run preview` | Previsualiza `dist/` localmente. |

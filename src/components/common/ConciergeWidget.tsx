@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Sparkles, MessageSquare, X, Send, Calendar, Users, 
-  MapPin, Compass, ArrowRight, Phone, CheckCircle2, Home, HelpCircle 
+import {
+  Sparkles,
+  X,
+  Send,
+  Calendar,
+  ArrowRight,
+  Phone,
+  CheckCircle2,
+  MessageCircle,
+  UserPlus,
 } from 'lucide-react';
 import { useStore } from '@nanostores/react';
 import { isBookingModalOpen, isMobileMenuOpen, isHomeChromeVisible } from '../../store/uiStore';
@@ -11,592 +18,603 @@ import { api, MOCK_PROPERTIES, type Property } from '../../services/api';
 import { publicSettings } from '../../store/settingsStore';
 import { buildWhatsAppUrl } from '../../utils/formatters';
 
-// Emil Kowalski & Apple Motion Tuning
 const springGentle = { type: 'spring' as const, stiffness: 320, damping: 28, mass: 0.8 };
-const springPopover = { type: 'spring' as const, stiffness: 340, damping: 26, mass: 0.7 };
+
+interface ChatCard {
+  type: 'cabin' | 'package' | 'reservation';
+  id: string;
+  title: string;
+  subtitle: string;
+  pricePerNight?: number;
+  imageUrl?: string;
+  ctaLabel?: string;
+}
 
 interface ChatMessage {
   id: string;
   sender: 'bot' | 'user';
   text: string;
-  type?: 'text' | 'options' | 'cabins' | 'dates' | 'whatsapp_form';
-  options?: { label: string; action: () => void; icon?: string }[];
+  quickReplies?: string[];
+  cards?: ChatCard[];
+  handoff?: { channel: 'whatsapp'; reason: string; summary: string } | null;
+  action?: { type: 'OPEN_BOOKING' | 'OPEN_LOOKUP' | 'OPEN_LEAD_FORM'; payload?: Record<string, any> } | null;
+  showLeadForm?: boolean;
   timestamp: string;
 }
+
+function getOrCreateSessionId(): string {
+  if (typeof window === 'undefined') return 'vmcj_ssr';
+  const key = 'vmcj_chat_session_v1';
+  const existing = sessionStorage.getItem(key);
+  if (existing && /^[a-zA-Z0-9_-]{6,80}$/.test(existing)) return existing;
+  const fresh = `vmcj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  sessionStorage.setItem(key, fresh);
+  return fresh;
+}
+
+function nowTime(): string {
+  return new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+}
+
+const INITIAL_QUICK_REPLIES = ['Consultar fechas', 'Ver cabañas', 'Precios', 'Cómo llegar'];
 
 export const ConciergeWidget: React.FC = () => {
   const menuOpen = useStore(isMobileMenuOpen);
   const chromeVisible = useStore(isHomeChromeVisible);
+  const liveSettings = useStore(publicSettings);
+
   const [hydrated, setHydrated] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [liveProperties, setLiveProperties] = useState<Property[]>([]);
+  const [inputValue, setInputValue] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const [chatSource, setChatSource] = useState<'n8n' | 'local'>('local');
+  const [liveCabins, setLiveCabins] = useState<Property[]>([]);
+  const [sessionId, setSessionId] = useState('vmcj_init');
+
+  // Optional inline lead form (Ley 1581 consent)
+  const [leadName, setLeadName] = useState('');
+  const [leadPhone, setLeadPhone] = useState('');
+  const [leadBusy, setLeadBusy] = useState(false);
+  const [leadSent, setLeadSent] = useState(false);
+  const [leadError, setLeadError] = useState('');
+
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: 'welcome',
+      sender: 'bot',
+      text: '¡Hola! Soy tu Concierge de Villa MCJ. Pregúntame por fechas disponibles, precios reales, cómo llegar o te conecto por WhatsApp.',
+      quickReplies: INITIAL_QUICK_REPLIES,
+      timestamp: '',
+    },
+  ]);
+
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setHydrated(true);
+    setSessionId(getOrCreateSessionId());
+    setMessages((prev) =>
+      prev.map((m) => (m.id === 'welcome' && !m.timestamp ? { ...m, timestamp: nowTime() } : m))
+    );
   }, []);
 
+  // Load live active cabins once opened (used for instant offline fallback cards)
   useEffect(() => {
-    if (!isOpen || liveProperties.length > 0) return;
+    if (!isOpen || liveCabins.length > 0) return;
     let alive = true;
-    api.checkAvailability().then((list) => {
-      if (alive && list.length > 0) {
-        setLiveProperties(list);
-      }
-    }).catch(() => {});
-    return () => { alive = false; };
-  }, [isOpen, liveProperties.length]);
+    api
+      .checkAvailability()
+      .then((list) => {
+        if (alive && list.length > 0) setLiveCabins(list);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, liveCabins.length]);
 
-  const activeCabins = liveProperties.length > 0 ? liveProperties : MOCK_PROPERTIES.slice(0, 3);
-  const [showIdleTooltip, setShowIdleTooltip] = useState(false);
-  const [hasInteracted, setHasInteracted] = useState(false);
-  const [inputValue, setInputValue] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  // Lock page scroll on narrow mobile screens while bottom-sheet is open + Escape close
+  useEffect(() => {
+    if (!isOpen) return;
+    const isMobile = window.innerWidth < 640;
+    const prevOverflow = document.body.style.overflow;
+    if (isMobile) document.body.style.overflow = 'hidden';
 
-  // Lead capture state
-  const [guestName, setGuestName] = useState('');
-  const liveSettings = useStore(publicSettings);
-  const waPhone = liveSettings.whatsappDigits;
-  const welcomeMsg = liveSettings.whatsappWelcomeMsg;
-
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const scrollTimer = useRef<NodeJS.Timeout | null>(null);
-
-  const getCurrentTime = () => {
-    const now = new Date();
-    return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  };
-
-  // Initial welcome message
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: '1',
-      sender: 'bot',
-      text: '¡Hola! Te doy la bienvenida a Villa MCJ en Guamal, Meta. Soy tu Concierge virtual. ¿En qué te gustaría que te oriente hoy?',
-      type: 'options',
-      timestamp: getCurrentTime()
-    }
-  ]);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      if (isMobile) document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
-      setTimeout(scrollToBottom, 100);
+      setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 80);
     }
-  }, [messages, isOpen]);
+  }, [messages, isTyping, isOpen]);
 
-  const handleOpenWidget = () => {
-    setHasInteracted(true);
-    setShowIdleTooltip(false);
-    setIsOpen(true);
+  const waDigits = liveSettings.whatsappDigits;
+
+  const openWhatsApp = (text?: string) => {
+    const url = buildWhatsAppUrl(waDigits, text || liveSettings.whatsappWelcomeMsg);
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const handleCloseWidget = () => {
-    setIsOpen(false);
-  };
-
-  const addBotMessage = (text: string, type: ChatMessage['type'] = 'text', options?: ChatMessage['options']) => {
-    setIsTyping(true);
-    setTimeout(() => {
-      setIsTyping(false);
-      setMessages(prev => [
-        ...prev,
-        {
-          id: Date.now().toString(),
-          sender: 'bot',
-          text,
-          type,
-          options,
-          timestamp: getCurrentTime()
-        }
-      ]);
-    }, 450);
-  };
-
-  // Flow handlers
-  const handleSelectCheckAvailability = () => {
-    setMessages(prev => [
-      ...prev,
-      {
-        id: Date.now().toString(),
-        sender: 'user',
-        text: 'Quiero consultar disponibilidad y fechas.',
-        timestamp: getCurrentTime()
-      }
-    ]);
-
-    addBotMessage(
-      `Contamos con ${activeCabins.length} ${activeCabins.length === 1 ? 'cabaña independiente' : 'cabañas independientes'} y piscina privada. ¿Para cuántos huéspedes deseas tu estadía?`,
-      'options',
-      [
-        ...activeCabins.map((cabin) => ({
-          label: `${cabin.capacity} personas (${cabin.name})`,
-          action: () => handleSelectGuests(cabin.capacity, cabin.id),
-        })),
-        {
-          label: 'Grupo grande (10+ personas)',
-          action: () => handleSelectGuests(12),
-        },
-      ]
-    );
-  };
-
-  const handleSelectGuests = (count: number, propertyId?: string) => {
-    reservationStore.setKey('guestsCount', String(count));
-    reservationStore.setKey('selectedPropertyIds', '');
-    reservationStore.setKey('selectedPropertyId', propertyId || '');
-
-    setMessages(prev => [
-      ...prev,
-      {
-        id: Date.now().toString(),
-        sender: 'user',
-        text: `Somos ${count} personas.`,
-        timestamp: getCurrentTime()
-      }
-    ]);
-
-    addBotMessage(
-      `¡Perfecto! He configurado tu grupo para ${count} personas. ¿Deseas abrir el calendario para ver fechas libres y tarifas exactas en tiempo real?`,
-      'dates'
-    );
-  };
-
-  const handleOpenBookingModal = () => {
+  const openBookingWithContext = (payload?: Record<string, any>) => {
+    if (payload?.propertyId) {
+      reservationStore.setKey('selectedPropertyIds', '');
+      reservationStore.setKey('selectedPropertyId', String(payload.propertyId));
+    }
+    if (payload?.guests) {
+      reservationStore.setKey('guestsCount', String(payload.guests));
+    }
     setIsOpen(false);
     isBookingModalOpen.set(true);
   };
 
-  const handleSelectCabinsInfo = () => {
-    setMessages(prev => [
+  const pushBotOfflineFallback = (queryText: string) => {
+    const cabins = liveCabins.length > 0 ? liveCabins : MOCK_PROPERTIES.slice(0, 3);
+    setMessages((prev) => [
       ...prev,
       {
-        id: Date.now().toString(),
-        sender: 'user',
-        text: 'Cuéntame sobre las cabañas de Villa MCJ.',
-        timestamp: getCurrentTime()
-      }
-    ]);
-
-    addBotMessage(
-      'Villa MCJ cuenta con refugios campestres independientes en Guamal, Meta:',
-      'cabins'
-    );
-  };
-
-  const handleSelectTourismInfo = () => {
-    setMessages(prev => [
-      ...prev,
-      {
-        id: Date.now().toString(),
-        sender: 'user',
-        text: '¿Qué destinos y balnearios quedan cerca?',
-        timestamp: getCurrentTime()
-      }
-    ]);
-
-    addBotMessage(
-      'Villa MCJ está en una ubicación privilegiada de Guamal, Meta:\n\n• 🌊 Río Humadea (10 min): Pozas de agua cristalina y gastronomía llanera.\n• 🏞️ Cascada Monserrate Bajo (25 min): Senderismo ecológico en el piedemonte.\n• 🍫 Ruta del Cacao & Orotoy (12 min): Agroturismo y cata de chocolate local.\n\n¿Quieres que te preparemos un plan para tu visita?',
-      'options',
-      [
-        {
-          label: '📅 Consultar Fechas de Viaje',
-          action: handleSelectCheckAvailability
+        id: `${Date.now()}_bot`,
+        sender: 'bot',
+        text: 'En este momento el asistente está temporalmente sin conexión. Aquí tienes nuestras cabañas y acceso directo a WhatsApp:',
+        cards: cabins.slice(0, 3).map((c) => ({
+          type: 'cabin',
+          id: c.id,
+          title: c.name,
+          subtitle: `Hasta ${c.capacity} personas`,
+          pricePerNight: Number(c.pricePerNight || c.basePrice || 0),
+          imageUrl: c.imageUrl,
+          ctaLabel: 'Cotizar',
+        })),
+        quickReplies: ['Abrir calendario', 'Hablar por WhatsApp'],
+        handoff: {
+          channel: 'whatsapp',
+          reason: 'fallback_offline',
+          summary: `Hola Villa MCJ, quiero consultar: ${queryText.slice(0, 140)}`,
         },
-        {
-          label: '💬 Consultar Asesor por WhatsApp',
-          action: () => handleSelectWhatsApp('Quisiera recomendaciones turísticas de Guamal')
-        }
-      ]
-    );
+        timestamp: nowTime(),
+      },
+    ]);
   };
 
-  const handleSelectWhatsApp = (customTopic?: string) => {
-    const topic = customTopic || 'Quisiera información y disponibilidad en Villa MCJ.';
-    const name = guestName.trim() || 'Visitante Web';
-    const message = `Hola, soy ${name}. ${topic}`;
+  const sendMessage = async (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || isTyping) return;
 
-    // Log inquiry in background
-    try {
-      api.createInquiry({
-        fullName: name,
-        phone: '',
-        channel: 'WIDGET_CONCIERGE',
-        guestsCount: Number(reservationStore.get().guestsCount) || 2,
-        message
-      });
-    } catch (e) {
-      console.warn('Inquiry background log error:', e);
+    // Client-side instant UI shortcuts
+    if (text === 'Hablar por WhatsApp') {
+      openWhatsApp();
+      return;
+    }
+    if (text === 'Abrir calendario') {
+      openBookingWithContext();
+      return;
+    }
+    if (text === 'Abrir Mi reserva') {
+      setIsOpen(false);
+      window.location.href = '/reservar/mi-reserva';
+      return;
+    }
+    if (text === 'Dejar mis datos') {
+      setLeadError('');
+      setLeadSent(false);
+      setMessages((prev) => [
+        ...prev,
+        { id: `${Date.now()}_u`, sender: 'user', text, timestamp: nowTime() },
+        {
+          id: `${Date.now()}_lead`,
+          sender: 'bot',
+          text: 'Déjanos tu nombre y teléfono. Solo lo usaremos para responder tu solicitud (Ley 1581).',
+          showLeadForm: true,
+          timestamp: nowTime(),
+        },
+      ]);
+      return;
     }
 
-    const waUrl = buildWhatsAppUrl(waPhone, message);
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim()) return;
-
-    const userText = inputValue.trim();
     setInputValue('');
+    setMessages((prev) => [
+      ...prev,
+      { id: `${Date.now()}_u`, sender: 'user', text, timestamp: nowTime() },
+    ]);
+    setIsTyping(true);
 
-    setMessages(prev => [
+    const resState = reservationStore.get();
+    const out = await api.sendChatMessage({
+      sessionId,
+      message: text,
+      context: {
+        page: typeof window !== 'undefined' ? window.location.pathname : '/',
+        checkIn: resState.checkInDate || null,
+        checkOut: resState.checkOutDate || null,
+        guests: Number(resState.guestsCount || 0) || null,
+      },
+    });
+
+    setIsTyping(false);
+
+    if (!out.success || !out.reply) {
+      pushBotOfflineFallback(text);
+      return;
+    }
+
+    if (out.source) setChatSource(out.source);
+
+    setMessages((prev) => [
       ...prev,
       {
-        id: Date.now().toString(),
-        sender: 'user',
-        text: userText,
-        timestamp: getCurrentTime()
-      }
+        id: `${Date.now()}_bot`,
+        sender: 'bot',
+        text: out.reply!,
+        quickReplies: out.quickReplies,
+        cards: out.cards,
+        action: out.action,
+        handoff: out.handoff,
+        timestamp: nowTime(),
+      },
     ]);
+  };
 
-    // Smart Keyword Matching
-    const lower = userText.toLowerCase();
-    setTimeout(() => {
-      if (lower.includes('disponib') || lower.includes('fecha') || lower.includes('reserva') || lower.includes('reservar')) {
-        handleSelectCheckAvailability();
-      } else if (lower.includes('precio') || lower.includes('tarifa') || lower.includes('costo') || lower.includes('cuanto vale')) {
-        const summary = activeCabins
-          .map((c) => `$${Number(c.pricePerNight || c.basePrice || 0).toLocaleString('es-CO')} COP/noche (${c.name} para ${c.capacity} personas)`)
-          .join(', ');
-        addBotMessage(
-          `Nuestras tarifas por noche son: ${summary}. ¿Deseas cotizar para tu fecha?`,
-          'options',
-          [
-            { label: '📅 Ver Fechas Libres', action: handleOpenBookingModal },
-            { label: '💬 Preguntar por WhatsApp', action: () => handleSelectWhatsApp('Consulta sobre precios y cotización') }
-          ]
-        );
-      } else if (lower.includes('piscina') || lower.includes('solarium') || lower.includes('clima')) {
-        addBotMessage(
-          'Sí, Villa MCJ cuenta con piscina al aire libre, solárium privado y zona de hamacas para uso exclusivo de los huéspedes. El clima es cálido y soleado de día (aprox. 28°C) y fresco por las corrientes de la cordillera en la noche.',
-          'options',
-          [
-            { label: '🏡 Ver Cabañas', action: handleSelectCabinsInfo },
-            { label: '📅 Consultar Fechas', action: handleSelectCheckAvailability }
-          ]
-        );
-      } else if (lower.includes('mascota') || lower.includes('perro') || lower.includes('gato')) {
-        addBotMessage(
-          'Aceptamos mascotas educadas bajo solicitud previa para garantizar la tranquilidad de las áreas campestres. ¿Te gustaría consultarlo con el anfitrión?',
-          'options',
-          [
-            { label: '💬 Consultar en WhatsApp', action: () => handleSelectWhatsApp('Quisiera consultar si puedo llevar a mi mascota') }
-          ]
-        );
-      } else {
-        addBotMessage(
-          'Con gusto puedo ayudarte a consultar disponibilidad, mostrarte las cabañas o ponerte en contacto directo con nuestro anfitrión en WhatsApp.',
-          'options',
-          [
-            { label: '📅 Consultar Disponibilidad', action: handleSelectCheckAvailability },
-            { label: '🏡 Conocer las Cabañas', action: handleSelectCabinsInfo },
-            { label: '💬 Hablar por WhatsApp', action: () => handleSelectWhatsApp(userText) }
-          ]
-        );
-      }
-    }, 400);
+  const handleSubmitForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    sendMessage(inputValue);
+  };
+
+  const handleLeadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLeadError('');
+    if (leadName.trim().length < 2) {
+      setLeadError('Ingresa tu nombre.');
+      return;
+    }
+    setLeadBusy(true);
+    const out = await api.createInquiry({
+      fullName: leadName.trim(),
+      phone: leadPhone.trim(),
+      channel: 'CHATBOT_N8N',
+      message: `Lead desde Concierge Web (sesión ${sessionId})`,
+    });
+    setLeadBusy(false);
+    if (!out.success) {
+      setLeadError('No pudimos guardar tus datos. Intenta por WhatsApp.');
+      return;
+    }
+    setLeadSent(true);
+    setLeadName('');
+    setLeadPhone('');
   };
 
   if (menuOpen) return null;
 
   return (
-    <div
-      style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))', right: 'calc(1.5rem + env(safe-area-inset-right, 0px))' }}
-      className="fixed z-40 flex flex-col items-end pointer-events-auto"
-    >
-      
-      {/* 1. Stationary Idle Tooltip (Prompt unificado y tranquilo) */}
-      <AnimatePresence>
-        {showIdleTooltip && !isOpen && (
-          <motion.div
-            key="concierge-idle-tooltip"
-            initial={{ opacity: 0, transform: 'scale(0.95) translate3d(0, 10px, 0)' }}
-            animate={{ opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' }}
-            exit={{ opacity: 0, transform: 'scale(0.96) translate3d(0, 6px, 0)' }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-3 w-80 bg-[#12201C]/95 backdrop-blur-2xl border border-white/15 text-white p-4.5 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] relative origin-bottom-right"
-          >
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowIdleTooltip(false);
-                setHasInteracted(true);
-              }}
-              className="absolute top-3 right-3 w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
-              aria-label="Cerrar aviso"
-            >
-              <X size={13} />
-            </button>
-
-            <div className="flex items-center gap-2 text-[#E5C38F] text-[11px] font-bold uppercase tracking-wider mb-1.5">
-              <Sparkles size={13} />
-              <span>Concierge Villa MCJ</span>
-            </div>
-
-            <p className="text-xs text-white/90 font-light leading-relaxed mb-3.5">
-              ¿Deseas consultar disponibilidad en tiempo real o saber qué cabaña se adapta a tu grupo?
-            </p>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={handleOpenWidget}
-              className="w-full py-2.5 px-3 bg-[#F4F0E8] hover:bg-[#E5E0D4] text-[#12201C] text-xs font-bold uppercase tracking-wider rounded-xl transition-colors shadow-md flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <MessageSquare size={13} />
-              <span>Chatear con el Concierge</span>
-              <ArrowRight size={13} />
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* 2. Interactive Chatbot Modal Window */}
+    <>
+      {/* Mobile backdrop dim for native bottom-sheet feel */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            key="concierge-chat-window"
-            initial={{ opacity: 0, transform: 'scale(0.95) translate3d(0, 12px, 0)' }}
-            animate={{ opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' }}
-            exit={{ opacity: 0, transform: 'scale(0.96) translate3d(0, 8px, 0)' }}
+            key="concierge-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-[2px] sm:bg-transparent sm:backdrop-blur-none sm:pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Bottom-sheet (mobile <640px) / Corner popover (desktop >=640px) */}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.section
+            key="concierge-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Concierge virtual Villa MCJ"
+            initial={{ opacity: 0, transform: 'translate3d(0, 28px, 0)' }}
+            animate={{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}
+            exit={{ opacity: 0, transform: 'translate3d(0, 24px, 0)' }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-3 w-[92vw] sm:w-96 max-h-[82dvh] bg-[#11221E] text-[#F6F3EC] rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.6)] border border-white/15 flex flex-col overflow-hidden origin-bottom-right"
+            className="fixed inset-x-0 bottom-0 h-[90dvh] rounded-t-3xl sm:inset-auto sm:bottom-24 sm:right-6 sm:w-[400px] sm:h-[580px] sm:max-h-[78dvh] sm:rounded-3xl z-[90] bg-[#11221E] text-[#F6F3EC] border-t sm:border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden"
           >
+            {/* Mobile grab indicator */}
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#1A2E28]" aria-hidden="true">
+              <span className="w-10 h-1 rounded-full bg-white/25" />
+            </div>
+
             {/* Header */}
-            <div className="bg-[#1A2E28] p-4 border-b border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <div className="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-serif font-bold text-xs text-[#F4F0E8]">
+            <div className="bg-[#1A2E28] px-4 py-3 sm:py-3.5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-display-serif text-xs font-medium text-[#F6F3EC]">
                     MCJ
                   </div>
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border border-[#1A2E28] rounded-full"></span>
+                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border border-[#1A2E28] rounded-full" />
                 </div>
-                <div>
-                  <h4 className="font-serif font-bold text-sm text-white leading-tight flex items-center gap-1.5">
+                <div className="min-w-0">
+                  <h4 className="font-display-serif text-base text-white leading-tight flex items-center gap-1.5 truncate">
                     <span>Concierge Villa MCJ</span>
-                    <Sparkles size={12} className="text-[#F4F0E8]/70" />
+                    <Sparkles size={12} className="text-[#D49A3A] shrink-0" />
                   </h4>
-                  <p className="text-[11px] text-[#F4F0E8]/70 font-medium">Asistente Virtual • En línea</p>
+                  <p className="text-[11px] text-[#F6F3EC]/65 truncate">
+                    {chatSource === 'n8n' ? 'Asistente IA · En línea' : 'Asistente en línea · Datos reales'}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
-                  onClick={() => handleSelectWhatsApp()}
-                  title="Abrir chat en WhatsApp"
-                  className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-emerald-400 transition-colors cursor-pointer"
+                  type="button"
+                  onClick={() => openWhatsApp()}
+                  aria-label="Abrir chat en WhatsApp"
+                  className="w-11 h-11 rounded-full bg-white/5 hover:bg-emerald-500/20 flex items-center justify-center text-emerald-400 transition-colors cursor-pointer"
                 >
-                  <Phone size={14} />
+                  <Phone size={16} />
                 </button>
                 <button
-                  onClick={handleCloseWidget}
-                  aria-label="Cerrar chat"
-                  className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Cerrar concierge"
+                  className="w-11 h-11 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
                 >
-                  <X size={15} />
+                  <X size={18} />
                 </button>
               </div>
             </div>
 
-            {/* Messages Body */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-gradient-to-b from-[#0E1E1B] to-[#08110F] text-xs">
+            {/* Scrollable messages body (min-h-0 + overscroll-contain fixes iOS/Android scrolling) */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5 bg-gradient-to-b from-[#0E1E1B] to-[#08110F] text-sm">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
                   className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[85%] rounded-2xl p-3.5 leading-relaxed ${
+                    className={`max-w-[88%] rounded-2xl px-3.5 py-3 leading-relaxed ${
                       msg.sender === 'user'
-                        ? 'bg-[#F4F0E8] text-[#12201C] font-medium rounded-tr-sm shadow-md'
-                        : 'bg-white/10 text-white/95 rounded-tl-sm border border-white/10'
+                        ? 'bg-[#F6F3EC] text-[#11221E] font-medium rounded-tr-sm shadow-sm'
+                        : 'bg-white/[0.08] text-[#F6F3EC] rounded-tl-sm border border-white/10'
                     }`}
                   >
-                    <p className="whitespace-pre-line">{msg.text}</p>
+                    <p className="whitespace-pre-line text-[13.5px]">{msg.text}</p>
 
-                    {/* Cabins Quick Cards */}
-                    {msg.type === 'cabins' && (
+                    {/* Structured cabin / package / reservation cards */}
+                    {msg.cards && msg.cards.length > 0 && (
                       <div className="mt-3 space-y-2">
-                        {activeCabins.map((cabin) => (
-                          <div key={cabin.id} className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                            <div className="flex justify-between items-baseline mb-1">
-                              <span className="font-serif font-bold text-[#F4F0E8]">{cabin.name}</span>
-                              <span className="text-[11px] text-white/80">
-                                ${Number(cabin.pricePerNight || cabin.basePrice || 0).toLocaleString('es-CO')}/noche
-                              </span>
+                        {msg.cards.map((card) => (
+                          <div
+                            key={`${card.type}-${card.id}`}
+                            className="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-3"
+                          >
+                            {card.imageUrl && (
+                              <img
+                                src={card.imageUrl}
+                                alt={card.title}
+                                loading="lazy"
+                                className="w-14 h-14 rounded-lg object-cover shrink-0 border border-white/10"
+                              />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="font-display-serif text-sm text-[#F6F3EC] leading-tight truncate">
+                                {card.title}
+                              </p>
+                              <p className="text-[11px] text-[#F6F3EC]/65 truncate mt-0.5">
+                                {card.subtitle}
+                              </p>
+                              {typeof card.pricePerNight === 'number' && card.pricePerNight > 0 && (
+                                <p className="text-[11px] text-[#D49A3A] font-medium tabular-nums mt-0.5">
+                                  ${card.pricePerNight.toLocaleString('es-CO')} / noche
+                                </p>
+                              )}
                             </div>
-                            <p className="text-[11px] text-white/70">
-                              Hasta {cabin.capacity} personas{cabin.description ? ` • ${cabin.description.slice(0, 72)}${cabin.description.length > 72 ? '…' : ''}` : ''}
-                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (card.type === 'reservation') {
+                                  setIsOpen(false);
+                                  window.location.href = `/reservar/mi-reserva?code=${encodeURIComponent(card.id)}`;
+                                } else if (card.type === 'cabin') {
+                                  openBookingWithContext({ propertyId: card.id });
+                                } else {
+                                  openBookingWithContext();
+                                }
+                              }}
+                              className="shrink-0 px-3 py-2 rounded-lg bg-[#F6F3EC] text-[#11221E] text-[11px] font-semibold cursor-pointer active:scale-95 transition-transform"
+                            >
+                              {card.ctaLabel || 'Ver'}
+                            </button>
                           </div>
                         ))}
-
-                        <motion.button
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.97 }}
-                          onClick={handleSelectCheckAvailability}
-                          className="w-full mt-2 py-2 bg-[#F4F0E8] text-[#12201C] font-bold text-[11px] uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <Calendar size={13} />
-                          <span>Consultar Disponibilidad</span>
-                        </motion.button>
                       </div>
                     )}
 
-                    {/* Dates / Booking Modal Trigger */}
-                    {msg.type === 'dates' && (
-                      <div className="mt-3">
-                        <motion.button
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.97 }}
-                          onClick={handleOpenBookingModal}
-                          className="w-full py-2.5 px-3 bg-[#F4F0E8] hover:bg-[#E5E0D4] text-[#12201C] text-xs font-bold uppercase tracking-wider rounded-xl transition-colors shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <Calendar size={14} />
-                          <span>Abrir Calendario & Fechas</span>
-                          <ArrowRight size={13} />
-                        </motion.button>
-                      </div>
+                    {/* Action CTA button */}
+                    {msg.action?.type === 'OPEN_BOOKING' && (
+                      <button
+                        type="button"
+                        onClick={() => openBookingWithContext(msg.action?.payload)}
+                        className="mt-3 w-full py-2.5 px-3 rounded-xl bg-[#F6F3EC] hover:bg-white text-[#11221E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-transform"
+                      >
+                        <Calendar size={14} />
+                        <span>Abrir calendario de fechas</span>
+                        <ArrowRight size={13} />
+                      </button>
                     )}
 
-                    {/* Action Chips */}
-                    {msg.options && (
-                      <div className="mt-3 flex flex-col gap-1.5">
-                        {msg.options.map((opt, i) => (
-                          <motion.button
-                            key={i}
-                            whileHover={{ scale: 1.015, x: 2 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={opt.action}
-                            className="text-left py-2 px-3 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-[#F4F0E8] hover:text-white font-medium text-[11px] transition-colors flex items-center justify-between cursor-pointer"
+                    {msg.action?.type === 'OPEN_LOOKUP' && msg.action.payload?.code && (
+                      <a
+                        href={`/reservar/mi-reserva?code=${encodeURIComponent(String(msg.action.payload.code))}`}
+                        className="mt-3 w-full py-2.5 px-3 rounded-xl bg-[#D49A3A] text-[#11221E] text-xs font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <span>Gestionar {String(msg.action.payload.code)}</span>
+                        <ArrowRight size={13} />
+                      </a>
+                    )}
+
+                    {/* WhatsApp human handoff */}
+                    {msg.handoff && (
+                      <button
+                        type="button"
+                        onClick={() => openWhatsApp(msg.handoff?.summary)}
+                        className="mt-2.5 w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <MessageCircle size={14} />
+                        <span>Continuar por WhatsApp</span>
+                      </button>
+                    )}
+
+                    {/* Inline Lead Capture Form */}
+                    {msg.showLeadForm && (
+                      leadSent ? (
+                        <div className="mt-3 p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs text-emerald-100 flex items-center gap-2">
+                          <CheckCircle2 size={15} className="shrink-0" />
+                          <span>¡Recibido! Un asesor de Villa MCJ te contactará pronto.</span>
+                        </div>
+                      ) : (
+                        <form onSubmit={handleLeadSubmit} className="mt-3 space-y-2">
+                          {leadError && <p className="text-[11px] text-rose-300">{leadError}</p>}
+                          <input
+                            type="text"
+                            required
+                            minLength={2}
+                            placeholder="Tu nombre"
+                            value={leadName}
+                            onChange={(e) => setLeadName(e.target.value)}
+                            className="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-base sm:text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#D49A3A]"
+                          />
+                          <input
+                            type="tel"
+                            placeholder="Teléfono / WhatsApp (opcional)"
+                            value={leadPhone}
+                            onChange={(e) => setLeadPhone(e.target.value)}
+                            className="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-base sm:text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#D49A3A]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={leadBusy}
+                            className="w-full py-2.5 rounded-xl bg-[#D49A3A] text-[#11221E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
-                            <span>{opt.label}</span>
-                            <ArrowRight size={12} className="opacity-60" />
-                          </motion.button>
+                            <UserPlus size={13} />
+                            <span>{leadBusy ? 'Enviando...' : 'Solicitar contacto'}</span>
+                          </button>
+                        </form>
+                      )
+                    )}
+
+                    {/* Quick reply chips */}
+                    {msg.quickReplies && msg.quickReplies.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {msg.quickReplies.map((qr) => (
+                          <button
+                            key={qr}
+                            type="button"
+                            disabled={isTyping}
+                            onClick={() => sendMessage(qr)}
+                            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11.5px] text-[#F6F3EC] cursor-pointer active:scale-95 transition-all disabled:opacity-50"
+                          >
+                            {qr}
+                          </button>
                         ))}
                       </div>
                     )}
                   </div>
-
-                  <span className="text-[9px] text-white/40 mt-1 px-1">
-                    {msg.timestamp}
-                  </span>
+                  {msg.timestamp && (
+                    <span className="mt-1 px-1 text-[10px] text-[#F6F3EC]/40 tabular-nums">
+                      {msg.timestamp}
+                    </span>
+                  )}
                 </div>
               ))}
 
-              {/* Bot typing indicator */}
               {isTyping && (
-                <div className="flex items-center gap-1.5 p-3 rounded-2xl bg-white/10 w-16 text-white/50">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F4F0E8] animate-bounce"></span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F4F0E8] animate-bounce [animation-delay:0.2s]"></span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F4F0E8] animate-bounce [animation-delay:0.4s]"></span>
+                <div className="flex items-start">
+                  <div className="rounded-2xl rounded-tl-sm bg-white/[0.08] border border-white/10 px-4 py-3 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D49A3A] animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D49A3A] animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D49A3A] animate-pulse [animation-delay:300ms]" />
+                  </div>
                 </div>
               )}
 
-              {/* Default Quick Actions Root (always accessible) */}
-              <div className="pt-2 border-t border-white/10">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#E5C38F]/70 block mb-2">
-                  Accesos Directos:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    onClick={handleSelectCheckAvailability}
-                    className="py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-white/90 text-[11px] flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Calendar size={12} className="text-[#E5C38F]" />
-                    <span>Disponibilidad</span>
-                  </button>
-
-                  <button
-                    onClick={handleSelectCabinsInfo}
-                    className="py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-white/90 text-[11px] flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Home size={12} className="text-[#E5C38F]" />
-                    <span>Cabañas</span>
-                  </button>
-
-                  <button
-                    onClick={handleSelectTourismInfo}
-                    className="py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-white/90 text-[11px] flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Compass size={12} className="text-[#E5C38F]" />
-                    <span>Río Humadea</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleSelectWhatsApp()}
-                    className="py-1.5 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Phone size={12} />
-                    <span>WhatsApp</span>
-                  </button>
-                </div>
-              </div>
-
-              <div ref={messagesEndRef} />
+              <div ref={endRef} />
             </div>
 
-            {/* Input Bar */}
+            {/* Input Bar (16px font prevents iOS zoom, safe-area inset bottom for gesture bar) */}
             <form
-              onSubmit={handleSendMessage}
-              className="p-3 bg-[#142723] border-t border-white/10 flex items-center gap-2"
+              onSubmit={handleSubmitForm}
+              style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
+              className="px-3 pt-3 bg-[#142723] border-t border-white/10 flex items-center gap-2 shrink-0"
             >
+              <label htmlFor="concierge-input" className="sr-only">
+                Escribe tu consulta para Villa MCJ
+              </label>
               <input
+                ref={inputRef}
+                id="concierge-input"
+                name="conciergeMessage"
                 type="text"
-                placeholder="Escribe tu duda aquí..."
+                maxLength={500}
+                autoComplete="off"
+                enterKeyHint="send"
+                placeholder="Pregunta por fechas, precios o código..."
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                className="flex-1 bg-white/5 text-white placeholder-white/40 text-base sm:text-sm px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-white/30 transition-colors"
+                className="flex-1 min-w-0 bg-white/[0.07] text-white placeholder-white/45 text-base sm:text-sm px-4 py-2.5 rounded-2xl border border-white/15 focus:outline-none focus:border-[#D49A3A] transition-colors"
               />
-              <motion.button
+              <button
                 type="submit"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                disabled={!inputValue.trim()}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                  inputValue.trim()
-                    ? 'bg-[#F4F0E8] text-[#12201C]'
+                disabled={!inputValue.trim() || isTyping}
+                aria-label="Enviar mensaje"
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                  inputValue.trim() && !isTyping
+                    ? 'bg-[#F6F3EC] text-[#11221E] hover:bg-white'
                     : 'bg-white/5 text-white/30 cursor-not-allowed'
                 }`}
               >
-                <Send size={14} />
-              </motion.button>
+                <Send size={16} />
+              </button>
             </form>
-
-          </motion.div>
+          </motion.section>
         )}
       </AnimatePresence>
 
-      {/* 3. The Floating Action Capsule Button: Hidden on Hero, Glassmorphic Translucent */}
-      <AnimatePresence>
-        {(hydrated && (chromeVisible || isOpen)) && (
-          <motion.button
-            key="concierge-capsule-button"
-            initial={{ opacity: 0, scale: 0.88, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.88, y: 12 }}
-            onClick={() => {
-              if (isOpen) {
-                handleCloseWidget();
-              } else {
-                handleOpenWidget();
-              }
-            }}
-            whileHover={{ scale: 1.04, y: -2 }}
-            whileTap={{ scale: 0.95 }}
-            transition={springGentle}
-            aria-label={isOpen ? 'Cerrar concierge' : 'Abrir concierge de Villa MCJ'}
-            title="Concierge y fechas"
-            className="group relative flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-[#12201C]/90 text-white shadow-[0_8px_28px_rgba(0,0,0,0.3)] cursor-pointer transition-colors hover:bg-[#12201C]"
-          >
-            {isOpen ? <X size={18} /> : <Sparkles size={18} className="text-[#F4F0E8]" />}
-          </motion.button>
-        )}
-      </AnimatePresence>
-
-    </div>
+      {/* Floating Launcher Button (48x48px min touch target) */}
+      <div
+        style={{
+          bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
+          right: 'calc(1.25rem + env(safe-area-inset-right, 0px))',
+        }}
+        className="fixed z-[85] pointer-events-auto"
+      >
+        <AnimatePresence>
+          {hydrated && (chromeVisible || isOpen) && !isOpen && (
+            <motion.button
+              key="concierge-launcher"
+              type="button"
+              initial={{ opacity: 0, scale: 0.88, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.88, y: 12 }}
+              onClick={() => setIsOpen(true)}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.94 }}
+              transition={springGentle}
+              aria-label="Abrir concierge de Villa MCJ"
+              title="Concierge IA y fechas"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-[#12201C]/95 text-[#F6F3EC] shadow-[0_8px_28px_rgba(0,0,0,0.35)] cursor-pointer hover:bg-[#1A2E28]"
+            >
+              <Sparkles size={19} className="text-[#D49A3A]" />
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </div>
+    </>
   );
 };
