@@ -402,15 +402,93 @@ export const api = {
     gateway: 'wompi' | 'manual';
     wompiEnv?: string | null;
     publicKey?: string | null;
+    manualTransferEnabled?: boolean;
     bankTransfer?: { bancolombia?: string | null; nequiDaviplata?: string | null };
   }> => {
     try {
-      const res = await fetch(`${API_URL}/payments/config`);
-      if (res.ok) return await res.json();
+      const res = await apiFetch(`${API_URL}/payments/config`);
+      if (res.ok) return await parseJsonSafe(res);
     } catch {
       // ignore offline
     }
     return { gateway: 'manual', bankTransfer: {} };
+  },
+
+  getAdminPaymentConfig: async (): Promise<{
+    success: boolean;
+    data?: {
+      enabled: boolean;
+      wompiEnv: 'sandbox' | 'production';
+      publicKey: string;
+      hasPrivateKey: boolean;
+      privateKeyHint: string;
+      hasIntegritySecret: boolean;
+      integritySecretHint: string;
+      hasEventsSecret: boolean;
+      eventsSecretHint: string;
+      isConfigured: boolean;
+      gatewayActive: boolean;
+      source: 'db' | 'env' | 'none';
+      webhookUrl: string;
+      bankTransfer: { bancolombia: string; nequiDaviplata: string };
+    };
+    error?: string;
+  }> => {
+    try {
+      const res = await apiFetch(`${API_URL}/payments/admin/config`);
+      const json = await parseJsonSafe(res);
+      if (!res.ok) return { success: false, error: json.error || 'No autorizado.' };
+      return { success: true, data: json };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
+  saveAdminPaymentConfig: async (payload: {
+    enabled?: boolean;
+    wompiEnv?: 'sandbox' | 'production';
+    publicKey?: string;
+    privateKey?: string;
+    integritySecret?: string;
+    eventsSecret?: string;
+    clearSecrets?: ('privateKey' | 'integritySecret' | 'eventsSecret')[];
+    bancolombia?: string;
+    nequiDaviplata?: string;
+  }): Promise<{ success: boolean; data?: any; error?: string }> => {
+    try {
+      const res = await apiFetch(`${API_URL}/payments/admin/config`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const json = await parseJsonSafe(res);
+      if (!res.ok) return { success: false, error: json.error || 'No se pudo guardar.' };
+      return { success: true, data: json };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error de conexión' };
+    }
+  },
+
+  testWompiConnection: async (payload?: {
+    wompiEnv?: 'sandbox' | 'production';
+    publicKey?: string;
+  }): Promise<{
+    ok: boolean;
+    wompiEnv?: string;
+    merchantName?: string;
+    acceptedPaymentMethods?: string[];
+    error?: string;
+  }> => {
+    try {
+      const res = await apiFetch(`${API_URL}/payments/admin/test`, {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      });
+      const json = await parseJsonSafe(res);
+      if (!res.ok) return { ok: false, error: json.error || 'Error probando Wompi.' };
+      return json;
+    } catch (e: any) {
+      return { ok: false, error: e?.message || 'Error de conexión' };
+    }
   },
 
   createCheckout: async (
